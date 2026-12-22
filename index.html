@@ -64,7 +64,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:right;
 .tw{display:grid;gap:0 36px}@media(min-width:820px){.tw{grid-template-columns:1fr 1fr}}
 </style>
 <section id="v-trends" hidden><div class="in" id="trends"></div></section>
-<section id="v-foods" hidden><div class="in"><div class="row sp wrap"><h1 style="font-size:32px">My foods</h1><button class="btn" data-act="newfood">New food</button></div><p class="mut" style="margin:6px 0 14px"><span class="aionly">Type a name and AI works out the nutrition. </span>Check a food once, then it’s one tap to log.</p><div id="myfoods"></div></div></section>
+<section id="v-foods" hidden><div class="in"><div class="row sp wrap"><h1 style="font-size:32px">Foods</h1><button class="btn" data-act="newfood">New food</button></div><p class="mut" style="margin:6px 0 12px">Tap a food to see what’s in it.<span class="aionly"> For anything missing, AI can work out the nutrition.</span></p><input id="fq" type="search" placeholder="Search all foods" aria-label="Search all foods" autocomplete="off" style="margin-bottom:12px"><div class="chips" id="fchips"></div><div id="myfoods"></div></div></section>
 <style>.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:14px 0}.form label{font-weight:600;font-size:15px}.form label input,.form label select{margin-top:4px;font-weight:400}</style>
 <section id="v-profile" hidden><div class="in"><h1 style="font-size:32px">Profile</h1><p class="mut" id="saveinfo"></p><div id="profile"></div></div></section>
 </main>
@@ -77,7 +77,7 @@ dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(560px,
 <nav aria-label="Main"><div id="just" hidden role="status"></div>
 <button data-act="tab" data-v="today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="2"/><path d="M3 4v5M3 9v11M21 4c-2 2-2 6 0 8v8"/></svg>Today</button>
 <button data-act="tab" data-v="trends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/></svg>Trends</button>
-<button data-act="tab" data-v="foods"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0zM8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/></svg>My foods</button>
+<button data-act="tab" data-v="foods"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0zM8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/></svg>Foods</button>
 <button data-act="tab" data-v="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-6 8-6s7 1 8 6"/></svg>Profile</button></nav></div>
 <dialog id="dlg" aria-label="Details"></dialog><div id="tip" hidden></div>
 <script src="foods.js"></script><script src="config.js"></script><script src="store.js"></script><script src="app.js"></script>

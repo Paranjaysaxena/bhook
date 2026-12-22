@@ -24,7 +24,7 @@ const qty = q => q===.5?'½':q%1?Math.floor(q)+'½':String(q);
 /* ---------- state ---------- */
 const DEF = {country:'IN',sex:'',age:'',height:'',weight:'',activity:'1.4',goal:'lose',diet:3,oil:1,target:''};
 const S = {prof:{...DEF},days:{},foods:{},combos:{},weights:{},cat:null,ready:false};
-const U = {tab:'today',date:today(),meal:mealNow(),group:'usual',q:'',range:7,limit:24,last:null};
+const U = {tab:'today',date:today(),meal:mealNow(),group:'usual',q:'',range:7,limit:24,fgroup:'all',flimit:40,last:null};
 let FOODS = [], BYID = {}, NAMES = {};
 const country = () => COUNTRIES[S.prof.country] || COUNTRIES.XX;
 
@@ -216,7 +216,7 @@ function logList() {
 function renderToday() {
   const t = today(); $('dayname').textContent = U.date===t?'Today':U.date===shift(t,-1)?'Yesterday':nice(U.date); $('nextday').style.visibility = U.date>=t?'hidden':'visible';
   thali(); $('meals').innerHTML = Object.entries(MEALS).map(([m,n]) => { const k = sum(items(U.date).filter(e => e.m===m))[0]; return `<button data-act="meal" data-v="${m}" aria-pressed="${U.meal===m}">${n}<small>${k?'~'+fmt(about(k)):'–'}</small></button>`; }).join('');
-  const gs = [['usual','Your usual'],...(Object.keys(S.foods).length?[['mine','My foods']]:[]),['Quick guess','Quick guess'],...groups().filter(g => g!=='Quick guess').map(g => [g,g])];
+  const gs = [['usual','Your usual'],...(Object.keys(S.foods).length?[['mine','Added by you']]:[]),['Quick guess','Quick guess'],...groups().filter(g => g!=='Quick guess').map(g => [g,g])];
   const sx = $('chips').scrollLeft; $('chips').innerHTML = gs.map(([v,n]) => `<button data-act="group" data-v="${esc(v)}" aria-pressed="${U.group===v}">${esc(n)}</button>`).join(''); $('chips').scrollLeft = sx;
   setupNote();
   finder(); logList();
@@ -292,8 +292,17 @@ function drawW(ds) {
 
 /* ---------- my foods and profile ---------- */
 function renderFoods() {
-  const f = Object.values(S.foods), c = Object.values(S.combos);
-  $('myfoods').innerHTML = (f.length?f.map(x => `<button class="item" data-act="editfood" data-v="${esc(x.id)}"><span class="row">${x.ph?`<img src="/_blob/${encodeURIComponent(x.ph)}" alt="">`:''}<span>${esc(x.name)}<br><span class="mut sm">${esc(x.portion)}, ${Math.round(x.n[1])} g protein</span></span></span><span>~${about(x.n[0])} kcal</span></button>`).join(''):`<div class="note">Nothing here yet. Try something the catalogue can’t know, like your mum’s thepla or your office canteen thali.</div>`) + (c.length?`<h2 style="margin-top:28px">One-tap meals</h2>${c.map(x => `<div class="item"><span>${esc(x.name)}<br><span class="mut sm">${esc(x.items.map(i => i.nm).join(', '))}</span></span><button class="txt" data-act="delcombo" data-v="${esc(x.id)}">Remove</button></div>`).join('')}`:'');
+  const q = $('fq').value.trim(), own = Object.values(S.foods), c = Object.values(S.combos), g = U.fgroup;
+  const gs = [['all',`All ${all().length}`],['mine','Added by you'],['combos','One-tap meals'],...groups().map(x => [x,x])];
+  const sx = $('fchips').scrollLeft; $('fchips').hidden = !!q; $('fchips').innerHTML = gs.map(([v,n]) => `<button data-act="fgroup" data-v="${esc(v)}" aria-pressed="${g===v}">${esc(n)}</button>`).join(''); $('fchips').scrollLeft = sx;
+  const row = x => `<button class="item" data-act="${x.own?'editfood':'showfood'}" data-v="${esc(x.id)}"><span class="row">${x.ph?`<img src="/_blob/${encodeURIComponent(x.ph)}" alt="">`:''}<span>${esc(x.name)}<br><span class="mut sm">${esc(x.portion)}, ${Math.round(x.n[1])} g protein${x.own?', added by you':''}</span></span></span><span>~${about(x.n[0])} kcal</span></button>`;
+  if (!q && g==='combos') return void ($('myfoods').innerHTML = c.length ? c.map(x => `<div class="item"><span>${esc(x.name)}<br><span class="mut sm">${esc(x.items.map(i => i.nm).join(', '))}</span></span><button class="txt" data-act="delcombo" data-v="${esc(x.id)}">Remove</button></div>`).join('') : '<div class="note">Log two or more foods in a meal, then tap “Save as a one-tap meal” under it.</div>');
+  const byName = (a,b) => a.name.localeCompare(b.name), l = q ? search(q) : g==='all' ? [...own.sort(byName),...FOODS.slice().sort(byName)] : g==='mine' ? own.sort(byName) : FOODS.filter(f => f.group===g);
+  $('myfoods').innerHTML = l.slice(0,U.flimit).map(row).join('') + (l.length>U.flimit?`<button class="txt" data-act="fmore">Show more (${l.length-U.flimit})</button>`:'') + (l.length?'':q?`<div class="note">No match for “${esc(q)}”.</div><button class="btn alt" data-act="newfood" data-v="${esc(q)}">Add “${esc(q.slice(0,40))}”<span class="aionly"> with AI</span></button>`:'<div class="note">Nothing here yet. Try something the catalogue can’t know, like your mum’s thepla or your office canteen thali.</div>');
+}
+function openFood(id) {
+  const f = BYID[id]; if (!f) return;
+  open(`${head(esc(f.name))}<p class="mut">${esc(f.portion)}, ${esc(f.group)}</p><p class="num" style="font-size:30px;margin:12px 0">~${about(f.n[0])} kcal</p>${nutTable(f.n)}<div class="row wrap" style="margin-top:16px"><button class="btn alt" data-act="copyfood" data-v="${esc(f.id)}">Make my own version</button><button class="btn grow" data-act="addclose" data-v="${esc(f.id)}">Add to ${MEALS[U.meal].toLowerCase()}</button></div>`);
 }
 const opt = (o,v) => Object.entries(o).map(([k,n]) => `<option value="${k}" ${String(v)===k?'selected':''}>${esc(n)}</option>`).join('');
 function renderProfile() {
@@ -397,7 +406,7 @@ async function saveFood(addIt) {
   draft = null; dlg.close(); const id = d.id || 'my-'+uid(); const ph = d.blob ? await savePic(d.blob) || d.ph : d.ph;
   const f = {id,name:d.name,portion:d.portion||'1 portion',group:'My foods',tags:'blsd',alias:'',counted:!!d.counted,own:true,diet:0,n:d.n.map(x => +x.toPrecision(3)),...(ph?{ph}:{})};
   editDoc('foods/'+id,() => { S.foods[id] = f; rebuild(); },() => S.foods[id]);
-  if (addIt) { U.q = ''; $('q').value = ''; add(f); setTab('today'); } else toast(d.name+' saved to My foods');
+  if (addIt) { U.q = ''; $('q').value = ''; add(f); setTab('today'); } else toast(d.name+' saved to your foods');
 }
 let shot = null;
 async function photoMeal(file) {
@@ -438,6 +447,8 @@ const ACT = {
   edel:() => { const e = items(U.date).find(x => x.i===cur), date = U.date; dlg.close(); patch(date,cur,null); undo = () => editDay(date,l => l.some(x => x.i===e.i) || l.push(e)); toast(''); $('just').innerHTML = `<div>${esc(e.nm)} removed</div><div class="seg"><button style="padding:0 14px" data-act="undo">Undo</button></div>`; },
   undo:() => { undo?.(); undo = null; $('just').hidden = true; },
   close:() => dlg.close(), range:v => { U.range = +v; render(); }, nutrient:v => openNutrient(+v), settarget:v => { saveProfile('target',v); toast('Target updated'); render(); },
+  fgroup:v => { U.fgroup = v; U.flimit = 40; renderFoods(); }, fmore:() => { U.flimit += 60; renderFoods(); }, showfood:v => openFood(v),
+  copyfood:v => { const f = BYID[v]; draft = {...blank('My '+f.name.charAt(0).toLowerCase()+f.name.slice(1)),portion:f.portion,counted:f.counted,n:[...f.n],state:'done'}; foodForm(); },
   newfood:v => { draft = blank(v||''); foodForm(); if (v && ai) estimate(); else if (!ai) ACT.manual(); }, editfood:v => { const f = S.foods[v]; draft = {...blank(f.name),...structuredClone(f),basis:'',state:'done',hint:'',msg:''}; foodForm(); },
   estimate, photoretry:photoRetry, manual:() => { readForm(); draft.n = zero(); draft.portion ||= '1 portion'; foodForm(); }, savefood:() => saveFood(false), saveadd:() => saveFood(true),
   delfood:() => { const id = draft.id; draft = null; dlg.close(); editDoc('foods/'+id,() => { delete S.foods[id]; rebuild(); },() => null); toast('Deleted. Days you already logged keep it.'); },
@@ -449,6 +460,7 @@ const ACT = {
 let undo = null;
 document.addEventListener('click',e => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act]?.(b.dataset.v,b); else if (e.target===dlg) dlg.close(); });
 dlg.addEventListener('close',() => { stop?.abort(); stop = null; draft = null; shot = null; });
+$('fq').addEventListener('input',() => { U.flimit = 40; renderFoods(); });
 $('q').addEventListener('input',e => { U.q = e.target.value; U.limit = 24; finder(); });
 $('q').addEventListener('keydown',e => { if (e.key!=='Enter') return; e.preventDefault(); const m = parseMany(U.q).out; if (m.length>1 || (m.length && m[0].q!==1)) ACT.addmany(); else { const f = search(U.q)[0]; if (f) { add(f); U.q = ''; e.target.value = ''; render(); } } });
 $('photo').addEventListener('change',e => { const f = e.target.files[0]; e.target.value = ''; if (f) photoMeal(f); });

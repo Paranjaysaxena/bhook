@@ -16,6 +16,7 @@ It runs in two places from the same files, with no build step:
 | `store.js` | Reads and writes the Google Sheet |
 | `sheet-template.json` | The template each sheet is made from. Rebuild it with `node tools/make-template.js` |
 | `site-config.json` | Google sign-in id for the public website |
+| `options.js` | What each food assumes, and choices such as sugar, milk, oil or crust |
 | `foods.js` | 536 foods as recipes, plus average nutrition per ingredient |
 | `config.js` | Countries, nutrient guidelines, default foods by cuisine |
 

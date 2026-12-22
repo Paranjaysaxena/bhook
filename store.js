@@ -16,9 +16,9 @@ const Store = (() => {
   /* Each table: tab, last column, column holding the id, and how a row is written and read */
   const T = {
     log:{tab:'Food log',gid:2,end:'Z',id:'G',
-      row:e => [e.d,MEAL[e.m],TEXT(e.nm),TEXT(e.pt),e.q,SIZES[e.s],TEXT(e.i),TEXT(JSON.stringify({f:e.f,n:e.n,...(e.c?{c:1}:{}),...(e.ph?{ph:e.ph}:{}),t:e.t})),...e.n.map(v => r3(v*mul(e)))]},
+      row:e => [e.d,MEAL[e.m],TEXT(e.nm),TEXT(e.pt),e.q,SIZES[e.s],TEXT(e.i),TEXT(JSON.stringify({f:e.f,n:e.n,...(e.c?{c:1}:{}),...(e.ph?{ph:e.ph}:{}),...(e.o?{o:e.o}:{}),t:e.t})),...e.n.map(v => r3(v*mul(e)))]},
     foods:{tab:'Food catalogue',gid:3,end:'Y',id:'X',
-      row:f => [TEXT(f.name),TEXT(f.portion),TEXT(f.group),f.own||f.diet==null?'':SUITS[f.diet],...f.n.map(r3),f.own?'You':'Bhook average',TEXT(f.id),TEXT(JSON.stringify(f.own?{c:f.counted?1:0,...(f.ph?{ph:f.ph}:{})}:{}))]},
+      row:f => [TEXT(f.name),TEXT(f.portion),TEXT(f.group),f.own||f.diet==null?'':SUITS[f.diet],...f.n.map(r3),f.own?'You':'Bhook average',TEXT(f.id),TEXT(JSON.stringify({...(f.own?{c:f.counted?1:0,...(f.ph?{ph:f.ph}:{}),...(f.about?{about:f.about}:{}),...(f.recipe?{r:f.recipe}:{})}:{}),...(f.usual?{o:f.usual}:{})}))]},
     combos:{tab:'Saved meals',gid:4,end:'D',id:'C',row:c => [TEXT(c.name),TEXT(c.items.map(e => e.nm).join(', ')),TEXT(c.id),TEXT(JSON.stringify(c.items))]},
     weights:{tab:'Weight',gid:5,end:'B',id:'A',row:w => [w.d,w.kg]}
   };
@@ -142,9 +142,9 @@ const Store = (() => {
       PROFILE.forEach(([k],i) => d.profile[k] = set[i+2]?.[1] ?? '');
       const builtin = Object.fromEntries(buildFoods().map(f => [f.id,f]));
       for (const r of foods) { if (!r[0]) continue; const own = r[22] !== 'Bhook average', x = json(r[24]), fid = r[23] || 'my-'+slug(r[0]), b = builtin[fid], su = SUITS.indexOf(r[3]);
-        d.foods[fid] = {id:fid,name:r[0],portion:r[1]||'1 portion',group:own?'My foods':r[2],tags:b?.tags||'blsd',alias:b?.alias||'',counted:own?!!x.c:!!b?.counted,diet:su<0?(own?0:b?.diet??0):su,n:NUTRIENTS.map((_,i) => NUM(r[4+i])),...(own?{own:true}:{}),...(x.ph?{ph:x.ph}:{})}; }
+        d.foods[fid] = {id:fid,name:r[0],portion:r[1]||'1 portion',group:own?'My foods':r[2],tags:b?.tags||'blsd',alias:b?.alias||'',counted:own?!!x.c:!!b?.counted,diet:su<0?(own?0:b?.diet??0):su,n:NUTRIENTS.map((_,i) => NUM(r[4+i])),...(own?{own:true,...(x.about?{about:String(x.about)}:{}),...(Array.isArray(x.r)?{recipe:x.r.filter(y => INGREDIENTS[y[0]]),raw:false}:{})}:{}),...(x.o?{usual:x.o}:{}),...(x.ph?{ph:x.ph}:{})}; }
       const names = Object.fromEntries(Object.values(d.foods).map(f => [f.name.toLowerCase(),f]));
-      for (const [row,r] of log) { if (!/^\d{4}-\d\d-\d\d$/.test(r[0]||'') || !r[2]) continue; const x = json(r[7]); let e = {i:r[6],d:r[0],m:back(MEAL,r[1])||'s',nm:r[2],pt:r[3]||'',q:NUM(r[4])||1,s:back(SIZES,r[5])||'M',f:x.f,n:x.n,t:x.t||0,...(x.c?{c:1}:{}),...(x.ph?{ph:x.ph}:{})};
+      for (const [row,r] of log) { if (!/^\d{4}-\d\d-\d\d$/.test(r[0]||'') || !r[2]) continue; const x = json(r[7]); let e = {i:r[6],d:r[0],m:back(MEAL,r[1])||'s',nm:r[2],pt:r[3]||'',q:NUM(r[4])||1,s:back(SIZES,r[5])||'M',f:x.f,n:x.n,t:x.t||0,...(x.c?{c:1}:{}),...(x.ph?{ph:x.ph}:{}),...(x.o?{o:x.o}:{})};
         if (!e.i || !Array.isArray(e.n)) { const f = names[e.nm.toLowerCase()]; if (!f) continue; e = {...e,i:e.i||'s'+row+Date.now().toString(36),f:f.id,n:f.n,pt:e.pt||f.portion,...(f.counted?{c:1}:{})}; await io.set(id,`'Food log'!A${row}:Z${row}`,[T.log.row(e)]); }  // a row typed straight into the sheet
         d.log[e.i] = e; }
       for (const r of combos) if (r[2]) { const it = json(r[3]); d.combos[r[2]] = {id:r[2],name:r[0],items:Array.isArray(it)?it:[]}; }

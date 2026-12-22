@@ -60,6 +60,10 @@ sprouts 45 4.5 8 .3 3 3 .1 6 15 1.3 25 200 .6 2 15 0 0 80
 milk 62 3.2 4.8 3.3 0 4.8 1.9 45 118 .05 11 150 .4 35 1 .1 .4 6
 tonedmilk 58 3.1 4.7 3 0 4.7 1.8 45 118 .05 11 150 .4 50 1 1 .4 6
 skimmilk 35 3.4 5 .1 0 5 .1 45 122 .05 11 156 .4 50 1 1 .5 5
+fullmilk 87 3.3 4.9 6 0 4.9 3.7 45 120 .05 11 150 .4 60 1 .1 .4 6
+soymilk 45 3.2 3.2 2 .5 2.2 .3 45 100 .5 17 125 .3 0 0 .8 .8 15
+almondmilk 18 .5 1 1.2 .3 .5 .1 60 120 .2 6 25 .1 0 0 .8 0 1
+oatmilk 48 .9 7 1.6 .7 3.5 .2 42 120 .2 5 60 .1 0 0 .8 .4 4
 curd 62 3.4 4.7 3.2 0 4.7 2 46 120 .1 12 155 .5 27 .5 .1 .4 8
 greekyog 75 9 4 2.5 0 3.5 1.6 40 110 .1 11 141 .6 20 0 0 .75 7
 paneer 290 18.5 3.5 22.5 0 2.5 14 25 480 .3 25 100 2.7 220 0 .2 .8 20
@@ -779,27 +783,32 @@ const HOME_FATS = {oil:1,ghee:1,butter:1};
 const FIXED_FAT_GROUPS = ['Dairy','Nuts and seeds','Extras: oil, sugar, chutney','Sweets and desserts','Chocolate, biscuits, packets','Sandwiches, burgers, fast food','Quick guess','Drinks'];
 // Lowest diet a food suits: 0 vegan, 1 vegetarian, 2 eggs, 3 meat or fish
 const DIET = {};
-'milk tonedmilk skimmilk curd greekyog paneer lowpaneer cheese mozz butter ghee cream khoya condmilk milkpowder icecream honey whey massgain chocolate darkchoc malt biscuit creambisc rusk puffpastry'.split(' ').forEach(k => DIET[k]=1);
+'milk tonedmilk fullmilk skimmilk curd greekyog paneer lowpaneer cheese mozz butter ghee cream khoya condmilk milkpowder icecream honey whey massgain chocolate darkchoc malt biscuit creambisc rusk puffpastry'.split(' ').forEach(k => DIET[k]=1);
 'egg eggwhite mayo cake'.split(' ').forEach(k => DIET[k]=2);
 'chicken chickenleg mutton keema beef pork bacon sausage salami liver fish salmon tuna prawn crab sardine'.split(' ').forEach(k => DIET[k]=3);
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const INGREDIENTS = Object.fromEntries(ING_TEXT.trim().split('\n').map(l => { const [k,...v] = l.trim().split(/\s+/); return [k,v.map(Number)]; }));
 
+function nutrientsOf(recipe,raw) {
+  const n = Array(NUTRIENTS.length).fill(0);
+  for (const [k,g] of recipe) INGREDIENTS[k].forEach((x,i) => { n[i] += x * g / 100 * (raw ? 1 : i === 14 ? .55 : i === 17 ? .65 : 1); });
+  return n;
+}
 function buildFoods({oil=1,fast=1}={}) {
   const out = []; let group = '';
   for (const line of FOOD_TEXT.trim().split('\n')) {
     if (line[0] === '#') { group = line.slice(1); continue; }
     const [name,portion,tags,recipe,alias] = line.split('|');
-    const n = Array(NUTRIENTS.length).fill(0), raw = tags.includes('r'), scale = tags.includes('f') ? fast : 1; let diet = 0;
+    const made = [], raw = tags.includes('r'), scale = tags.includes('f') ? fast : 1; let diet = 0;
     for (const part of recipe.split(',')) {
       const [k,g] = part.trim().split(' '), v = INGREDIENTS[k];
       if (!v) throw new Error('Unknown ingredient ' + k + ' in ' + name);
       diet = Math.max(diet, DIET[k]||0);
       const grams = g * scale * (HOME_FATS[k] && !FIXED_FAT_GROUPS.includes(group) ? oil : 1);
-      v.forEach((x,i) => { n[i] += x * grams / 100 * (raw ? 1 : i === 14 ? .55 : i === 17 ? .65 : 1); });
+      made.push([k,grams]);
     }
-    out.push({id:slug(name),name,portion,group,tags,alias:alias||'',counted:tags.includes('c'),diet,n:n.map(x => +x.toPrecision(3))});
+    out.push({id:slug(name),name,portion,group,tags,alias:alias||'',counted:tags.includes('c'),diet,raw,recipe:made,n:nutrientsOf(made,raw).map(x => +x.toPrecision(3))});
   }
   return out;
 }
-if (typeof module !== 'undefined') module.exports = {NUTRIENTS,INGREDIENTS,buildFoods,slug};
+if (typeof module !== 'undefined') module.exports = {NUTRIENTS,INGREDIENTS,FIXED_FAT_GROUPS,nutrientsOf,buildFoods,slug};

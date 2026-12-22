@@ -23,13 +23,17 @@ const qty = q => q===.5?'½':q%1?Math.floor(q)+'½':String(q);
 
 /* ---------- state ---------- */
 const DEF = {country:'IN',sex:'',age:'',height:'',weight:'',activity:'1.4',goal:'lose',diet:3,oil:1,target:''};
-const S = {prof:{...DEF},days:{},foods:{},combos:{},weights:{},ready:false,mode:'wait'};
+const S = {prof:{...DEF},days:{},foods:{},combos:{},weights:{},cat:null,ready:false};
 const U = {tab:'today',date:today(),meal:mealNow(),group:'usual',q:'',range:7,limit:24,last:null};
 let FOODS = [], BYID = {}, NAMES = {};
 const country = () => COUNTRIES[S.prof.country] || COUNTRIES.XX;
 
 function rebuild() {
-  FOODS = buildFoods({oil:+S.prof.oil||1,fast:country().fast});
+  const mine = buildFoods({oil:+S.prof.oil||1,fast:country().fast});
+  if (S.cat) { // the sheet's own numbers, adjusted for home cooking and country serving sizes
+    const base = Object.fromEntries(buildFoods().map(f => [f.id,f.n])), adj = Object.fromEntries(mine.map(f => [f.id,f.n]));
+    FOODS = Object.values(S.cat).map(f => adj[f.id] ? {...f,n:f.n.map((v,i) => base[f.id][i] ? +(v*adj[f.id][i]/base[f.id][i]).toPrecision(3) : v)} : f);
+  } else FOODS = mine;
   BYID = Object.fromEntries([...FOODS,...Object.values(S.foods)].map(f => [f.id,f]));
   NAMES = {};
   const skip = new Set('red bull small sweet big meal curry masala dry curried fresh soft drink party unknown average plain south iced thick white yellow half pack plate milk'.split(' '));
@@ -40,53 +44,58 @@ function rebuild() {
 const all = () => [...Object.values(S.foods),...FOODS];
 const norm = s => s.toLowerCase().replace(/[^a-z0-9\u0900-\u097f ]+/g,' ').trim().split(/\s+/).map(w => w.length>3 ? w.replace(/oes$/,'o').replace(/([^s])s$/,'$1') : w).join(' ');
 
-/* ---------- saving: Claude database, or this browser if that is unavailable ---------- */
-let db = null, assets = null; const dirty = {}, queue = [];
-const LS = 'bhook-v1';
-const localSave = () => { try { localStorage.setItem(LS,JSON.stringify({prof:S.prof,days:S.days,foods:S.foods,combos:S.combos,weights:S.weights})); } catch {} };
-async function flush(path) {
-  if (dirty[path]?.busy) return; const d = dirty[path]; d.busy = true;
-  while (d.next !== undefined) {
-    const v = d.next; d.next = undefined;
-    for (let t=0;;t++) try { v === null ? await db.doc(path).delete() : await db.doc(path).set(v); break; }
-      catch (e) { if (e?.code==='unavailable' && t<2) { await new Promise(r => setTimeout(r,800+Math.random()*900)); continue; }
-        toast(e?.code==='quota_exceeded' ? 'Storage is full, so that change was not saved' : 'That change could not be saved. Check your connection.'); break; }
-  }
-  delete dirty[path];
-}
-function put(path,data) {
-  if (S.mode==='local') return localSave();
-  (dirty[path] ??= {}).next = data === null ? null : JSON.parse(JSON.stringify(data)); flush(path);
-}
-/* A change runs now, and again on the stored data if that had not arrived yet. */
-function change(fn) { fn(); if (S.ready) fn.save(); else queue.push(fn); render(); }
+/* ---------- saving: every change goes to the person's Google Sheet through store.js ---------- */
+let assets = null, ai = null;
+const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+let lastTargets = '';
+function sendTargets() { const g = goals(), t = K.map(k => g[k] ?? ''), h = JSON.stringify(t); if (S.ready && h !== lastTargets) { lastTargets = h; Store.put('meta','targets',t); } }
 function editDay(date,fn) {
-  const f = () => { const d = S.days[date] ? structuredClone(S.days[date]) : {d:date,items:[]}; fn(d.items); S.days[date] = d; };
-  f.save = () => put('days/'+date,S.days[date]); change(f);
+  const old = items(date), now = structuredClone(old); fn(now); S.days[date] = {d:date,items:now};
+  for (const e of now) { const o = old.find(x => x.i===e.i); if (!o || !same(o,e)) Store.put('log',e.i,{...e,d:date}); }
+  for (const o of old) if (!now.some(x => x.i===o.i)) Store.put('log',o.i,null);
+  render();
 }
-function editDoc(path,fn,read) { const f = () => fn(); f.save = () => put(path,read()); change(f); }
+function editDoc(path,fn) {
+  fn(); const [t,id] = path.split('/');
+  if (path==='app/profile') Store.put('meta','profile',{...S.prof}); else if (path==='app/weights') Store.put('weights',today(),{d:today(),kg:S.weights[today()]}); else Store.put(t,id,S[t][id] ?? null);
+  sendTargets(); render();
+}
+function takeData(d) {
+  const p = {...DEF}; for (const k in DEF) if (d.profile[k] !== '' && d.profile[k] != null) p[k] = d.profile[k];
+  if (!COUNTRIES[p.country]) p.country = 'XX'; S.prof = p; S.days = {}; S.foods = {}; S.cat = {}; S.combos = d.combos;
+  for (const e of Object.values(d.log)) { const {d:day,...x} = e; (S.days[day] ??= {d:day,items:[]}).items.push(x); }
+  for (const day in S.days) S.days[day].items.sort((a,b) => a.t-b.t);
+  for (const f of Object.values(d.foods)) (f.own ? S.foods : S.cat)[f.id] = f; if (!Object.keys(S.cat).length) S.cat = null;
+  S.weights = Object.fromEntries(Object.values(d.weights).map(w => [w.d,w.kg]));
+  S.ready = true; rebuild(); if (Store.st.loadedAt) sendTargets(); render();
+}
+const snapshot = () => ({profile:S.prof,log:Object.fromEntries(Object.entries(S.days).flatMap(([d,x]) => x.items.map(e => [e.i,{...e,d}]))),foods:{...S.cat,...S.foods},combos:S.combos,weights:Object.fromEntries(Object.entries(S.weights).map(([d,kg]) => [d,{d,kg}]))});
 
-async function connect() {
-  const slow = setTimeout(() => { if (!S.ready) info('Still reaching your saved data. Anything you add now will be saved once it connects.'); },10000);
-  db = await window.claude?.use?.('db').catch(() => null) ?? null;
-  if (!db) {
-    clearTimeout(slow); S.mode = 'local';
-    try { const o = JSON.parse(localStorage.getItem(LS)||'{}'); Object.assign(S,{prof:{...DEF,...o.prof},days:o.days||{},foods:o.foods||{},combos:o.combos||{},weights:o.weights||{}}); } catch {}
-    return start('Saved in this browser only.');
+/* ---------- loading, setup and error screens ---------- */
+const spin = '<span class="spin" aria-hidden="true"></span>';
+const ACTS = {retry:['Try again','sretry'],signin:['Sign in with Google','signin'],choose:['Use a different sheet','schoose']};
+let gateKey = '', slow = 0;
+function status(st) {
+  const gate = st.phase!=='ready', key = [st.phase,st.step,Math.round(st.progress*50),st.error?.code].join(); $('app').classList.toggle('gated',gate); $('gate').hidden = !gate;
+  if (gate && key!==gateKey) {
+    clearTimeout(slow); const e = st.error, busy = `<div class="plate">${spin}</div>`;
+    $('gate').innerHTML = `<div class="gatein">${ {
+      boot:`${busy}<h1>Bhook</h1><p role="status">Getting your plate ready…</p>`,
+      loading:`${busy}<h1>Bhook</h1><p role="status">${esc(st.step)}…</p><p class="sm" id="slow"></p>`,
+      setup:`${busy}<h1>Setting up your sheet</h1><p role="status">${esc(st.step)}…</p><div class="prog"><s style="width:${st.progress*100}%"></s></div><p class="sm">This happens once and takes about a minute. If it stops, you can pick up where it left off.</p>`,
+      signin:`<h1>Bhook</h1><p>Track what you eat with rough averages, not exact numbers. Your food log lives in your own Google Sheet.</p><button class="btn" data-act="signin">Sign in with Google</button><p class="sm">Bhook can only open sheets it made for you, nothing else in your Drive.</p>`,
+      welcome:`<h1>${Store.st.replace?'Choose a sheet':'Welcome to Bhook'}</h1><p>Your food log is kept in a Google Sheet in your own Drive. Bhook makes one for you, with a food catalogue, daily totals and a summary.</p><button class="btn" data-act="screate">Create my Bhook sheet</button><form id="linkform"><label for="slink">Already have a Bhook sheet?</label><div class="row"><input id="slink" placeholder="Paste its link" inputmode="url" autocomplete="off"><button class="btn alt" style="flex:none">Use it</button></div><p id="linkerr" role="alert"></p></form>${Store.st.replace && Store.url?'<button class="txt" style="color:inherit;text-decoration:underline" data-act="skeep">Keep my current sheet</button>':''}`,
+      unavailable:`<h1>${window.claude?.use?'Bhook can’t reach your Google Sheets here':'Sign-in isn’t set up yet'}</h1><p>${window.claude?.use?'Inside Claude, Bhook works for the account that owns it, with Google Sheets connected.':'The owner of this site still has to add a Google sign-in id. See the setup steps in the project’s README.'}</p><button class="btn" data-act="reload">Try again</button>`,
+      error:`<h1>${esc(e?.title)}</h1><p role="alert">${esc(e?.text)}</p><div class="row wrap" style="justify-content:center">${e?`<button class="btn" data-act="${ACTS[e.act][1]}">${ACTS[e.act][0]}</button>`:''}${e?.act==='choose'?'<button class="btn alt" data-act="sretry">Try again</button>':''}${Store.url && e?.code!=='offline'?`<a class="btn alt" href="${Store.url}">Open the sheet</a>`:''}</div>${st.pending?`<p class="sm">${st.pending} unsaved change${st.pending>1?'s are':' is'} safe in this browser.</p>`:''}`
+    }[st.phase] || ''}</div>`;
+    if (st.phase==='loading') slow = setTimeout(() => { if ($('slow')) $('slow').innerHTML = 'Google is taking longer than usual. Still trying. <button class="txt" style="color:inherit;text-decoration:underline" data-act="reload">Start again</button>'; },15000);
   }
-  S.mode = 'db'; const got = new Set();
-  const done = (k,snap) => { if (snap.metadata.fromCache) return render(); got.add(k); if (!S.ready && got.size===5) { clearTimeout(slow); start('Saved to your private Bhook. Your phone and laptop stay in step.'); } else render(); };
-  const bad = () => { clearTimeout(slow); info('Lost the connection to your saved data. Reopen the app to reconnect.'); toast('Lost the connection. Reopen the app.'); };
-  const coll = (name,key,q) => q.onSnapshot(s => { const o = {}; s.docs.forEach(d => o[d.id] = structuredClone(d.data()));
-    for (const p in dirty) { const [c,id] = p.split('/'); if (c===name) { if (key[id]) o[id] = key[id]; else delete o[id]; } }
-    for (const id in key) delete key[id]; Object.assign(key,o); if (name==='foods') rebuild(); done(name,s); },bad);
-  coll('days',S.days,db.collection('days').orderBy('d','desc').limit(400));
-  coll('foods',S.foods,db.collection('foods')); coll('combos',S.combos,db.collection('combos'));
-  db.doc('app/profile').onSnapshot(s => { if (!dirty['app/profile'] && s.exists) S.prof = {...DEF,...s.data()}; rebuild(); done('p',s); },bad);
-  db.doc('app/weights').onSnapshot(s => { if (!dirty['app/weights'] && s.exists) S.weights = {...s.data().w}; done('w',s); },bad);
+  gateKey = gate?key:'';
+  const e = st.error || st.saveError, off = navigator.onLine===false, n = st.pending, wait = n?`${n} change${n>1?'s':''} waiting to save.`:'';
+  const m = gate ? null : off ? ['You’re offline. '+(n?`${n} change${n>1?'s':''} will save when you’re back.`:'You can keep logging.')] : e ? [`${e.title}. ${wait||(st.error?'Showing your last saved copy.':'')}`,ACTS[e.act]] : !st.loadedAt ? [spin+' Showing your last saved copy while Bhook catches up'] : null;
+  $('strip').hidden = !m; if (m) $('strip').innerHTML = `<span>${m[0].startsWith('<')?m[0]:esc(m[0])}</span>${m[1]?`<button data-act="${m[1][1]}">${m[1][0]}</button>`:''}`;
+  $('saveinfo').textContent = off?'Offline':e?e.title:st.saving||n?'Saving to your Google Sheet…':st.loadedAt?'All changes saved to your Google Sheet':'Connecting to your Google Sheet…'; if (U.tab==='profile') sheetBox();
 }
-function start(msg) { S.ready = true; rebuild(); const fns = queue.splice(0); fns.forEach(f => f()); new Set(fns).forEach(f => f.save()); info(msg); render(); }
-const info = m => $('saveinfo').textContent = m;
 
 /* ---------- maths ---------- */
 const mult = e => e.q * (SIZE[e.s]||1);
@@ -129,7 +138,7 @@ function parseMany(text) {
   const out = [], missing = [];
   for (const seg of text.toLowerCase().split(/,|\+|\n|;|\band\b|\bwith\b|\baur\b/)) {
     const w = seg.trim().split(/\s+/).filter(Boolean); let i = 0, q = 1, s = 'M', lost = [];
-    const drop = () => { if (lost.length) { const f = search(lost.join(' '))[0]; f ? out.push({f,q,s}) : missing.push(lost.join(' ')); lost = []; q = 1; s = 'M'; } };
+    const drop = () => { if (lost.length) { const f = search(lost.join(' ')).find(f => { const w = norm(f.name+' '+f.alias).split(' '); return norm(lost.join(' ')).split(' ').every(t => w.some(x => x===t || t.length>3 && x.startsWith(t))); }); f ? out.push({f,q,s}) : missing.push(lost.join(' ')); lost = []; q = 1; s = 'M'; } };
     while (i < w.length) {
       let hit = null, len = 0;
       for (let n=Math.min(5,w.length-i); n>0; n--) { const k = w.slice(i,i+n).join(' '), f = NAMES[norm(k)] || (n>1 && NAMES[norm(k.replace(/ /g,''))]); if (f) { hit = f; len = n; break; } }
@@ -147,7 +156,7 @@ function usual(meal) {
   for (const d in S.days) { const age = (parse(t)-parse(d))/864e5; if (age>90) continue;
     for (const e of items(d)) if (BYID[e.f]) score[e.f] = (score[e.f]||0) + (e.m===meal?1:.15)*Math.exp(-age/30); }
   const mine = Object.keys(score).sort((a,b) => score[b]-score[a]).slice(0,14);
-  const base = STAPLES[country().cuisine][meal].split(',').filter(id => okDiet(BYID[id]));
+  const base = STAPLES[country().cuisine][meal].split(',').filter(id => BYID[id] && okDiet(BYID[id]));
   return [...new Set([...mine,...base])].slice(0,mine.length>10?22:18).map(id => BYID[id]);
 }
 const groups = () => { const g = [...new Set(FOODS.map(f => f.group))], first = CUISINE_GROUPS[country().cuisine].filter(x => g.includes(x)); return [...first,...g.filter(x => !first.includes(x))]; };
@@ -197,7 +206,7 @@ function finder() {
   const past = !q && U.group==='usual' && U.date<today() && !items(U.date).some(e => e.m===U.meal) ? usualMeal(U.meal) : null;
   $('multi').innerHTML = multi; $('chips').hidden = !!q;
   $('tiles').innerHTML = rep + (past?`<button class="tile" data-act="guess"><b>Usual ${MEALS[U.meal].toLowerCase()}</b><span>Fill a forgotten meal<br>~${about(past[0])} kcal</span></button>`:'') + combos + list.slice(0,U.limit).map(tile).join('');
-  $('more').innerHTML = (list.length>U.limit?`<button class="txt" data-act="more">Show more (${list.length-U.limit})</button>`:'') + (q?`<button class="btn alt" style="margin-top:10px;width:100%" data-act="newfood" data-v="${esc(q)}">Not here? Add “${esc(q.slice(0,40))}” with AI</button>`:'');
+  $('more').innerHTML = (list.length>U.limit?`<button class="txt" data-act="more">Show more (${list.length-U.limit})</button>`:'') + (q?`<button class="btn alt" style="margin-top:10px;width:100%" data-act="newfood" data-v="${esc(q)}">Not here? Add “${esc(q.slice(0,40))}”<span class="aionly"> with AI</span></button>`:'');
 }
 function usualMeal(m) { const d = Object.keys(S.days).filter(d => d<today() && items(d).some(e => e.m===m)).sort().slice(-14); if (d.length<3) return null; const t = zero(); d.forEach(x => sum(items(x).filter(e => e.m===m)).forEach((v,i) => t[i] += v/d.length)); return t; }
 function logList() {
@@ -209,9 +218,12 @@ function renderToday() {
   thali(); $('meals').innerHTML = Object.entries(MEALS).map(([m,n]) => { const k = sum(items(U.date).filter(e => e.m===m))[0]; return `<button data-act="meal" data-v="${m}" aria-pressed="${U.meal===m}">${n}<small>${k?'~'+fmt(about(k)):'–'}</small></button>`; }).join('');
   const gs = [['usual','Your usual'],...(Object.keys(S.foods).length?[['mine','My foods']]:[]),['Quick guess','Quick guess'],...groups().filter(g => g!=='Quick guess').map(g => [g,g])];
   const sx = $('chips').scrollLeft; $('chips').innerHTML = gs.map(([v,n]) => `<button data-act="group" data-v="${esc(v)}" aria-pressed="${U.group===v}">${esc(n)}</button>`).join(''); $('chips').scrollLeft = sx;
+  setupNote();
+  finder(); logList();
+}
+function setupNote() {
   const need = S.ready && !S.prof.target && !plan(); $('setup').hidden = !need;
   if (need) $('setup').innerHTML = `Using a starting target of 2,000 kcal. <button class="txt" data-act="tab" data-v="profile">Set yours in Profile</button>`;
-  finder(); logList();
 }
 
 /* ---------- trends ---------- */
@@ -297,13 +309,17 @@ function renderProfile() {
   <label>Goal<select id="goal">${opt(GOALS,p.goal)}</select></label>
   <label>What you eat<select id="diet">${opt(DIETS,p.diet)}</select></label>
   <label>Home cooking<select id="oil">${opt(OILS,p.oil)}</select></label>
-  <label>Own calorie target<input id="target" inputmode="numeric" placeholder="Automatic" value="${esc(p.target)}"></label></div><div id="psum"></div>
-  <div class="row wrap" style="margin-top:20px"><button class="btn alt" data-act="copy">Copy my log as CSV</button><claude-share></claude-share></div><p class="mut sm" style="margin-top:18px">Every number is a rounded average for a typical recipe. Bhook is for spotting patterns, not for managing a medical condition.</p>`; summary();
+  <label>Own calorie target<input id="target" inputmode="numeric" placeholder="Automatic" value="${esc(p.target)}"></label></div><div id="psum"></div><div id="sheetbox"></div>
+  <div class="row wrap" style="margin-top:20px"><button class="btn alt" data-act="copy">Copy my log as CSV</button><claude-share></claude-share></div><p class="mut sm" style="margin-top:18px">Every number is a rounded average for a typical recipe. Bhook is for spotting patterns, not for managing a medical condition.</p>`; summary(); sheetBox();
+}
+function sheetBox() {
+  const b = $('sheetbox'); if (!b) return; if (!Store.url) return void (b.innerHTML = '');
+  b.innerHTML = `<div style="margin-top:26px"><h2>Your Google Sheet</h2><p class="mut" style="margin:4px 0 8px">This is Bhook’s database. You can edit foods, amounts and settings in the sheet, and Bhook picks them up the next time it loads.</p><div class="row wrap"><a class="btn alt" href="${Store.url}">Open the sheet</a><button class="btn alt" data-act="reloaddata" ${Store.st.phase!=='ready'?'disabled':''}>Refresh from sheet</button><button class="txt" data-act="schoose">Use a different sheet</button></div></div>`;
 }
 function summary() {
   const p = plan(), g = goals(), c = country(); if (!$('psum')) return;
   $('psum').innerHTML = `<div class="note" style="padding:16px"><h2>About ${fmt(g.kcal)} kcal a day</h2><p style="margin-top:6px">Protein ${g.p} g, carbs ${g.c} g, fat ${g.f} g, fibre ${Math.round(g.fi)} g</p>${p?.minor?`<p style="margin-top:8px">Under 18, calorie needs should come from a doctor or parent, so there is no weight-loss target here.</p>`:p?`<p style="margin-top:8px">You burn roughly ${fmt(aboutDay(p.burn))} kcal a day. Healthy weight for your height in ${esc(c.name)}: ${kg(p.lo)} to ${kg(p.hi)}. ${esc(p.note)}</p>`:`<p style="margin-top:8px">Fill in sex, age, height and weight for a target that fits you.</p>`}</div>
-  <p class="mut sm">For ${esc(c.name)}: ${esc(guide().name)} vitamin and mineral needs, healthy BMI up to ${c.bmi}${c.fast>1?`, fast-food servings ${Math.round(c.fast*100-100)}% bigger`:''}. Changing country or home cooking affects foods you add from now on.</p>`;
+  <p class="mut sm">For ${esc(c.name)}: ${esc(guide().name)} vitamin and mineral needs, healthy BMI up to ${c.bmi}${c.fast>1?`, fast-food servings ${Math.round(c.fast*100-100)}% bigger`:''}. Changing country or home cooking affects foods you log from now on.</p>`;
 }
 function saveProfile(id,raw) {
   const v = String(raw).trim(), num = parseFloat(v.replace(',','.')), p = {}; const range = (n,a,b) => n>=a && n<=b;
@@ -342,22 +358,24 @@ function openNutrient(i) {
 async function shrink(file,max=1024) {
   const url = URL.createObjectURL(file); try { const im = new Image(); im.src = url; await im.decode(); const r = Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth*r); c.height = Math.round(im.naturalHeight*r); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height); return await new Promise((ok,no) => c.toBlob(b => b?ok(b):no(Error('blob')),'image/jpeg',.82)); } finally { URL.revokeObjectURL(url); }
 }
-async function savePic(blob) { if (!assets || !blob) return null; try { return (await assets.upload(blob)).id; } catch { toast('The picture could not be saved'); return null; } }
+async function savePic(blob) { if (!assets || !blob) return null; toast('Saving your picture…'); try { const id = (await assets.upload(blob)).id; $('just').hidden = true; return id; } catch { toast('The picture could not be saved, but your food was'); return null; } }
 
 /* ---------- AI ---------- */
-const aiErr = e => ({not_granted:'AI needs your permission. Allow it when Claude asks, or fill in the numbers yourself.',rate_limited:'You’ve hit your Claude limit for now. Try later, or fill in the numbers yourself.'})[e?.code] || 'AI couldn’t work this out just now. Try again, or fill in the numbers yourself.';
+const aiErr = e => ({not_granted:'AI needs your permission. Allow it when Claude asks, or fill in the numbers yourself.',none:'AI works when Bhook is open in Claude. Here, fill in the numbers yourself.',offline:'You’re offline, so AI can’t help yet. Fill in the numbers yourself or try later.',image_rejected:'Claude couldn’t read that picture. Try a different one.',images_unavailable:'Pictures can’t be sent to AI here. Type the name instead.',refused:'Claude couldn’t help with that one. Fill in the numbers yourself.',session_expired:'Your Claude session ended. Sign in again, then retry.',rate_limited:'You’ve hit your Claude limit for now. Try later, or fill in the numbers yourself.'})[e?.code] || 'AI couldn’t work this out just now. Try again, or fill in the numbers yourself.';
 const SPEC = `"n" is an object with EXACTLY these keys, as numbers, for ONE portion: ${NUTRIENTS.map(([k,l,u]) => `${k} (${l}, ${u})`).join(', ')}. Vitamin A is in µg RAE. kcal must roughly equal 4*protein + 4*carbs + 9*fat, apart from fibre and alcohol. Give realistic averages for a typical recipe including cooking oil and salt, never 0 because you are unsure.`;
 const context = () => `The person is in ${country().name}. Home cooking: ${OILS[S.prof.oil]||'Normal'}.`;
 const cleanN = n => { if (!n || !(+n.kcal>=0)) throw Error('bad'); return K.map(k => Math.max(0,Math.min(20000,+n[k]||0))); };
-async function ask(prompt,opts) { const s = await window.claude?.use?.('sample'); if (!s) throw {code:'none'}; return s.json(prompt,opts); }
+let stop = null;
+async function ask(prompt,opts) { if (navigator.onLine===false) throw {code:'offline'}; const s = ai || await window.claude?.use?.('sample'); if (!s) throw {code:'none'}; stop?.abort(); stop = new AbortController(); return s.json(prompt,{...opts,signal:stop.signal}); }
 let draft = null, seq = 0;
 const blank = name => ({id:null,name,portion:'',hint:'',web:false,counted:false,n:null,blob:null,ph:null,state:'ask',msg:''});
 function foodForm() {
   const d = draft, busy = d.state==='busy', preview = d.blob?`<img class="pic" src="${d.url}" alt="Your picture">`:d.ph?`<img class="pic" src="/_blob/${encodeURIComponent(d.ph)}" alt="Your picture">`:'';
   open(`${head(d.id?'Edit food':'New food')}${preview}
   <div class="form"><label style="grid-column:1/-1">Food name<input id="fname" value="${esc(d.name)}" placeholder="Mum’s methi thepla" maxlength="80"></label><label style="grid-column:1/-1">Anything else worth knowing? <span class="mut" style="font-weight:400">Optional</span><input id="fhint" value="${esc(d.hint)}" placeholder="2 pieces, made with very little oil" maxlength="300"></label></div>
-  <div class="row wrap">${'<label class="btn alt filebtn">'+(d.blob||d.ph?'Change picture':'Add picture')+'<input type="file" accept="image/*" data-file="food"></label>'}<button class="btn grow" data-act="estimate" ${busy?'disabled':''}>${busy?'Working it out…':d.n?'Ask AI again':'Find nutrition with AI'}</button></div>
-  <label class="row" style="margin-top:12px;min-height:44px"><input id="fweb" type="checkbox" ${d.web?'checked':''} style="width:22px;min-height:22px">Look it up online (slower, best for packets and restaurants)</label>
+  <div class="row wrap">${'<label class="btn alt filebtn">'+(d.blob||d.ph?'Change picture':'Add picture')+'<input type="file" accept="image/*" data-file="food"></label>'}<button class="btn grow aionly" data-act="estimate" ${busy?'disabled':''}>${busy?spin+' Working it out…':d.n?'Ask AI again':'Find nutrition with AI'}</button></div>
+  <label class="row aionly" style="margin-top:12px;min-height:44px"><input id="fweb" type="checkbox" ${d.web?'checked':''} style="width:22px;min-height:22px">Look it up online (slower, best for packets and restaurants)</label>
+  ${busy?'<p class="mut sm" role="status">Usually takes under a minute. Close this to cancel.</p>':''}
   ${d.msg?`<p class="low" role="alert" style="margin:8px 0">${esc(d.msg)}</p>`:''}
   ${d.n?`${d.basis?`<p class="note" style="margin-top:10px">${esc(d.basis)}</p>`:''}<div class="form"><label>One portion is<input id="fportion" value="${esc(d.portion)}" placeholder="1 bowl" maxlength="40"></label>${NUTRIENTS.slice(0,5).map(([k,l,u],i) => `<label>${l}, ${u}<input data-n="${i}" id="fn${i}" inputmode="decimal" value="${+d.n[i].toPrecision(3)}"></label>`).join('')}</div>
   <details><summary>Sugar, salt, vitamins and minerals</summary><div class="form" style="margin-top:0">${NUTRIENTS.slice(5).map(([k,l,u],j) => `<label>${l}, ${u}<input data-n="${j+5}" id="fn${j+5}" inputmode="decimal" value="${+d.n[j+5].toPrecision(3)}"></label>`).join('')}</div></details>
@@ -377,7 +395,7 @@ async function estimate() {
 async function saveFood(addIt) {
   readForm(); const d = draft; if (!d.name) { d.msg = 'Give it a name first.'; return foodForm(); } if (!(d.n[0]>=0)) return;
   draft = null; dlg.close(); const id = d.id || 'my-'+uid(); const ph = d.blob ? await savePic(d.blob) || d.ph : d.ph;
-  const f = {id,name:d.name,portion:d.portion||'1 portion',group:'My foods',tags:'blsd',alias:'',counted:d.counted,own:true,diet:0,n:d.n.map(x => +x.toPrecision(3)),...(ph?{ph}:{})};
+  const f = {id,name:d.name,portion:d.portion||'1 portion',group:'My foods',tags:'blsd',alias:'',counted:!!d.counted,own:true,diet:0,n:d.n.map(x => +x.toPrecision(3)),...(ph?{ph}:{})};
   editDoc('foods/'+id,() => { S.foods[id] = f; rebuild(); },() => S.foods[id]);
   if (addIt) { U.q = ''; $('q').value = ''; add(f); setTab('today'); } else toast(d.name+' saved to My foods');
 }
@@ -394,9 +412,10 @@ async function photoMeal(file) {
   } catch (e) { if (shot!==s) return; s.items = []; s.msg = e?.code==='none'?'Photo logging works when Bhook is open in Claude.':aiErr(e).replace('fill in the numbers yourself','search instead'); }
   if (dlg.open) photoView();
 }
+function photoRetry() { const f = shot.blob; photoMeal(f); }
 function photoView() {
   const s = shot, k = s.items?.reduce((a,o) => a+o.f.n[0]*o.q*SIZE[o.s],0);
-  open(`${head('From your photo')}<img class="pic" src="${s.url}" alt="Your meal">${!s.items?'<p role="status">Looking at your plate…</p>':`${s.msg?`<p class="low" role="alert">${esc(s.msg)}</p>`:''}${s.items.map((o,i) => `<div class="item"><span>${esc(o.f.name)}<br><span class="mut sm">${esc(o.f.portion)}, ~${about(o.f.n[0]*o.q*SIZE[o.s])} kcal</span></span><span class="row"><span class="seg"><button data-act="pstep" data-i="${i}" data-v="-1" aria-label="Less ${esc(o.f.name)}">−</button></span><b>${qty(o.q)}</b><span class="seg"><button data-act="pstep" data-i="${i}" data-v="1" aria-label="More ${esc(o.f.name)}">+</button></span></span></div>`).join('')}
+  open(`${head('From your photo')}<img class="pic" src="${s.url}" alt="Your meal">${!s.items?`<p role="status">${spin} Looking at your plate. This usually takes under a minute.</p>`:`${s.msg?`<p class="low" role="alert">${esc(s.msg)}</p><button class="btn alt" style="margin:8px 0" data-act="photoretry">Try again</button>`:''}${s.items.map((o,i) => `<div class="item"><span>${esc(o.f.name)}<br><span class="mut sm">${esc(o.f.portion)}, ~${about(o.f.n[0]*o.q*SIZE[o.s])} kcal</span></span><span class="row"><span class="seg"><button data-act="pstep" data-i="${i}" data-v="-1" aria-label="Less ${esc(o.f.name)}">−</button></span><b>${qty(o.q)}</b><span class="seg"><button data-act="pstep" data-i="${i}" data-v="1" aria-label="More ${esc(o.f.name)}">+</button></span></span></div>`).join('')}
   ${s.items.length?`${assets?`<label class="row" style="min-height:48px"><input id="keep" type="checkbox" ${s.keep?'checked':''} style="width:22px;min-height:22px">Keep the picture in my log</label>`:''}<button class="btn" style="width:100%;margin-top:8px" data-act="padd">Add to ${MEALS[U.meal].toLowerCase()}, ~${fmt(about(k))} kcal</button>`:''}`}`);
 }
 async function photoAdd() { const s = shot; shot = null; dlg.close(); const date = U.date, m = U.meal; const ph = s.keep ? await savePic(s.blob) : null; const es = s.items.map((o,i) => ({...entry(o.f,o.q,o.s),m,...(ph&&!i?{ph}:{})})); editDay(date,l => es.forEach(e => l.some(x => x.i===e.i) || l.push({...e}))); toast(`Added ${es.length} item${es.length>1?'s':''} to ${MEALS[m].toLowerCase()}`); }
@@ -419,15 +438,17 @@ const ACT = {
   edel:() => { const e = items(U.date).find(x => x.i===cur), date = U.date; dlg.close(); patch(date,cur,null); undo = () => editDay(date,l => l.some(x => x.i===e.i) || l.push(e)); toast(''); $('just').innerHTML = `<div>${esc(e.nm)} removed</div><div class="seg"><button style="padding:0 14px" data-act="undo">Undo</button></div>`; },
   undo:() => { undo?.(); undo = null; $('just').hidden = true; },
   close:() => dlg.close(), range:v => { U.range = +v; render(); }, nutrient:v => openNutrient(+v), settarget:v => { saveProfile('target',v); toast('Target updated'); render(); },
-  newfood:v => { draft = blank(v||''); foodForm(); if (v) estimate(); }, editfood:v => { const f = S.foods[v]; draft = {...blank(f.name),...structuredClone(f),basis:'',state:'done',hint:'',msg:''}; foodForm(); },
-  estimate, manual:() => { readForm(); draft.n = zero(); draft.portion ||= '1 portion'; foodForm(); }, savefood:() => saveFood(false), saveadd:() => saveFood(true),
+  newfood:v => { draft = blank(v||''); foodForm(); if (v && ai) estimate(); else if (!ai) ACT.manual(); }, editfood:v => { const f = S.foods[v]; draft = {...blank(f.name),...structuredClone(f),basis:'',state:'done',hint:'',msg:''}; foodForm(); },
+  estimate, photoretry:photoRetry, manual:() => { readForm(); draft.n = zero(); draft.portion ||= '1 portion'; foodForm(); }, savefood:() => saveFood(false), saveadd:() => saveFood(true),
   delfood:() => { const id = draft.id; draft = null; dlg.close(); editDoc('foods/'+id,() => { delete S.foods[id]; rebuild(); },() => null); toast('Deleted. Days you already logged keep it.'); },
   pstep:(v,b) => { const o = shot.items[+b.dataset.i]; o.q = step(o.q,+v); if (!o.q) shot.items.splice(+b.dataset.i,1); photoView(); }, padd:photoAdd,
+  signin:() => Store.signIn(), screate:() => Store.create(), schoose:() => Store.choose(), skeep:() => Store.keep(), sretry:() => Store.retry(), reload:() => location.reload(),
+  reloaddata:async () => { toast('Refreshing…'); if (Store.st.pending) await Store.flush(); await Store.open(); if (!Store.st.error) toast('Up to date with your sheet'); },
   copy:async () => { const cell = x => /[",\n]/.test(x)?`"${String(x).replace(/"/g,'""')}"`:x, rows = [['date','meal','food','portion','quantity','size',...K].join(',')]; Object.keys(S.days).sort().forEach(d => items(d).forEach(e => rows.push([d,MEALS[e.m],cell(e.nm),cell(e.pt),e.q,e.s,...e.n.map(v => +(v*mult(e)).toPrecision(3))].join(',')))); try { await navigator.clipboard.writeText(rows.join('\n')); toast(`Copied ${rows.length-1} entries`); } catch { toast('Copying was blocked by the browser'); } }
 };
 let undo = null;
 document.addEventListener('click',e => { const b = e.target.closest('[data-act]'); if (b) ACT[b.dataset.act]?.(b.dataset.v,b); else if (e.target===dlg) dlg.close(); });
-dlg.addEventListener('close',() => { draft = null; shot = null; });
+dlg.addEventListener('close',() => { stop?.abort(); stop = null; draft = null; shot = null; });
 $('q').addEventListener('input',e => { U.q = e.target.value; U.limit = 24; finder(); });
 $('q').addEventListener('keydown',e => { if (e.key!=='Enter') return; e.preventDefault(); const m = parseMany(U.q).out; if (m.length>1 || (m.length && m[0].q!==1)) ACT.addmany(); else { const f = search(U.q)[0]; if (f) { add(f); U.q = ''; e.target.value = ''; render(); } } });
 $('photo').addEventListener('change',e => { const f = e.target.files[0]; e.target.value = ''; if (f) photoMeal(f); });
@@ -437,9 +458,10 @@ document.addEventListener('change',async e => {
     if (t.dataset.file==='food' && draft) { readForm(); draft.blob = b; draft.url = URL.createObjectURL(b); foodForm(); } else { const id = cur, date = U.date, ph = await savePic(b); if (ph) { patch(date,id,{ph}); if (dlg.open) openEntry(id); } } return; }
   if (t.closest('#profile')) saveProfile(t.id,t.value);
 });
-document.addEventListener('submit',e => { e.preventDefault(); if (e.target.id==='wform') { const n = parseFloat($('w').value.replace(',','.')), k = country().imperial?n/2.20462:n; if (!(k>=25 && k<=350)) return toast('Type your weight first'); $('w').value = ''; $('w').blur(); setWeight(k); toast('Weight saved'); } });
+document.addEventListener('submit',e => { e.preventDefault(); if (e.target.id==='linkform') { Store.useSheet($('slink').value).catch(() => $('linkerr').textContent = 'That doesn’t look like a Google Sheets link.'); return; } if (e.target.id==='wform') { const n = parseFloat($('w').value.replace(',','.')), k = country().imperial?n/2.20462:n; if (!(k>=25 && k<=350)) return toast('Type your weight first'); $('w').value = ''; $('w').blur(); setWeight(k); toast('Weight saved'); } });
 const tip = $('tip'); const showTip = e => { const t = e.target.closest?.('[data-tip]'); tip.hidden = !t; if (t) { tip.textContent = t.dataset.tip; tip.style.left = Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,e.clientX-tip.offsetWidth/2))+'px'; tip.style.top = Math.max(8,e.clientY-52)+'px'; } };
 document.addEventListener('pointermove',showTip); document.addEventListener('pointerdown',showTip);
+document.addEventListener('error',e => { if (e.target.tagName==='IMG') e.target.replaceWith(Object.assign(document.createElement('span'),{className:'noimg',textContent:'Picture unavailable'})); },true);
 let rw = innerWidth; const ro = new ResizeObserver(() => { if (innerWidth!==rw) { rw = innerWidth; if (U.tab==='trends') render(); } }); ro.observe(document.body);
 let seen = today(); document.addEventListener('visibilitychange',() => { if (!document.hidden && today()!==seen) { if (U.date===seen) { U.date = today(); U.meal = mealNow(); } seen = today(); render(); } });
 addEventListener('claude:export',e => e.detail.setRows('#tiles',FOODS.map(f => ({Food:f.name,Portion:f.portion,Group:f.group,...Object.fromEntries(NUTRIENTS.map(([k,l,u],i) => [`${l} (${u})`,f.n[i]]))}))));
@@ -448,5 +470,6 @@ addEventListener('claude:export',e => e.detail.setRows('#tiles',FOODS.map(f => (
 const boot = d => { if (d?.tab) { Object.assign(U,{date:d.date,meal:d.meal,q:d.q,group:d.group,range:d.range}); $('q').value = d.q; } rebuild(); setTab(d?.tab||'today'); if (d?.draft) { draft = {...blank(''),...d.draft,blob:null,state:'done'}; foodForm(); } };
 const hot = window.claude?.hot; hot?.snapshot?.(() => { readForm(); return {tab:U.tab,date:U.date,meal:U.meal,q:U.q,group:U.group,range:U.range,draft:draft?{...draft,blob:null,url:null}:null}; });
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
-connect(); window.claude?.use?.('assets').then(a => { assets = a; }).catch(() => {});
+Store.start({data:takeData,status,profile:() => S.prof,snapshot});
+for (const [n,f] of [['assets',a => assets = a],['sample',a => { ai = a; document.body.classList.toggle('noai',!a); render(); }]]) window.claude?.use ? window.claude.use(n).then(f).catch(() => f(null)) : f(null);
 }

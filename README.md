@@ -2,12 +2,20 @@
 
 A food and calorie tracker that is roughly right on purpose. Tap a food to log one normal portion, type `2 roti, dal, curd`, or use a photo.
 
-Bhook runs as a Claude artifact (a private web app inside Claude). There is no build step.
+Your food log lives in **your own Google Sheet**. Every person gets their own copy, built from `sheet-template.json`. No sheet id is in the code.
+
+It runs in two places from the same files, with no build step:
+
+- **Inside Claude**, as an artifact, using your Google Sheets and Google Drive connectors. AI food lookup and photos work here.
+- **On a normal website**, where anyone signs in with Google. AI and pictures are off here.
 
 | File | What it holds |
 | --- | --- |
 | `index.html` | Page structure and styles |
-| `app.js` | Logging, search, trends, AI lookup, photos, saving |
+| `app.js` | Logging, search, trends, AI lookup, photos, loading and error screens |
+| `store.js` | Reads and writes the Google Sheet |
+| `sheet-template.json` | The template each sheet is made from. Rebuild it with `node tools/make-template.js` |
+| `site-config.json` | Google sign-in id for the public website |
 | `foods.js` | 536 foods as recipes, plus average nutrition per ingredient |
 | `config.js` | Countries, nutrient guidelines, default foods by cuisine |
 
@@ -26,10 +34,32 @@ Add a line to `FOOD_TEXT` in `foods.js`:
 Name|1 bowl|ld|toor 30,oil 5,salt 1|other names
 ```
 
+You can also add foods in the sheet itself, on the Food catalogue tab.
+
+## The sheet
+
+| Tab | What it holds |
+| --- | --- |
+| Summary | 7 and 30-day averages against your targets, with charts |
+| Daily | Totals per day, worked out from the food log |
+| Food log | One row per food eaten |
+| Food catalogue | Every food with 18 nutrients, including your own |
+| Saved meals, Weight, Settings | The rest of your data |
+
+You can add a food log row by hand with just a date, meal, food and quantity. Bhook fills in the rest if the food is in the catalogue. Leave the grey id and app data columns alone.
+
+## Put it on a public website
+
+1. In Google Cloud, create a project and turn on the **Google Sheets API** and **Google Drive API**.
+2. Set up the OAuth consent screen with the scope `drive.file`. It only lets Bhook open files it made.
+3. Create an **OAuth client id** of type Web application, and add your site's address as an authorised JavaScript origin.
+4. Put that id in `site-config.json`. A client id is public by design. Never add a client secret.
+5. Host the files, for example with GitHub Pages.
+
 ## Run it locally
 
 ```
 python3 -m http.server
 ```
 
-Outside Claude, the log is saved in the browser and the AI and picture features are off.
+Add `http://localhost:8000` as an authorised origin to sign in locally.

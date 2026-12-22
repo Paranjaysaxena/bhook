@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bhook</title>
+<meta name="claude:search" content="A food and calorie tracker that aims for good averages, not exact numbers. Tap a food to log one normal portion, type several foods at once, or use a photo. The home screen is a steel thali on a banana leaf that fills up through the day; other tabs show trends, vitamins and minerals, your own foods and a profile with country settings. Also called a diet tracker, food diary or nutrition log.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1612);--ink:light-dark(#16241c,#eaf2ec);--mut:light-dark(#526158,#a3b5aa);--line:light-dark(#dde6df,#2a3a31);--tile:light-dark(#f0f5f1,#1a2720);--leaf:light-dark(#0e5a3a,#0b3b28);--acc:#ffb81c;--accink:#2b1d00;--p:light-dark(#cf3d3a,#e5534f);--c:light-dark(#e3a008,#c79214);--fi:light-dark(#2f8f3a,#35a06a);--f:light-dark(#6a4ce2,#8f7cf0);--link:light-dark(#0e5a3a,#7fd3a8);--warn:light-dark(#a8321f,#ff9d85)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Mukta,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3,.num{font-family:"Baloo 2",Mukta,sans-serif;line-height:1.1;margin:0;font-weight:600}h2{font-size:23px}h3{font-size:18px}p{margin:0}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;font-size:16px}
+.btn{min-height:46px;padding:8px 18px;border-radius:12px;background:var(--acc);color:var(--accink);font-weight:700}.btn.alt{background:var(--tile);color:var(--ink)}.btn[disabled]{opacity:.55;cursor:default}
+.txt{color:var(--link);font-weight:600;min-height:44px;padding:0 4px}.mut{color:var(--mut)}.sm{font-size:14px}[hidden]{display:none!important}
+.row{display:flex;gap:10px;align-items:center}.sp{justify-content:space-between}.wrap{flex-wrap:wrap}.grow{flex:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#app{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto}main{overflow-y:auto;overscroll-behavior:contain;position:relative}
+.in{max-width:1080px;margin:auto;padding:20px 16px 28px}
+.band{background:var(--leaf);color:#fff;position:relative;overflow:hidden}.band>svg.vein{position:absolute;inset:0;width:100%;height:100%;opacity:.35}
+.band .in{padding:10px 12px 14px;max-width:430px;position:relative}
+.day{display:flex;align-items:center;justify-content:space-between}.day button{width:44px;height:44px;font-size:26px;border-radius:50%}.day h1{font-size:24px;text-align:center}
+#thali{display:block;width:100%;height:auto}#thali text{font-family:Mukta,sans-serif;fill:#fff}#thali .big{font:700 29px "Baloo 2",sans-serif;fill:#16241c}#thali .in2{fill:#3b4a41;font-size:13px}#thali .lb{font-size:14.5px;font-weight:600}#thali .v{font-size:14px}
+#left{text-align:center;font-weight:600;font-size:17px}
+</style>
+<div id="app"><main id="main">
+<section id="v-today">
+<div class="band"><svg class="vein" viewBox="0 0 400 360" preserveAspectRatio="none" aria-hidden="true"><path d="M0 190H400" stroke="#2f8a5c" stroke-width="5"/><g fill="none" stroke="#1f7a4e" stroke-width="1.5" id="veins"></g></svg>
+<div class="in"><div class="day"><button data-act="day" data-v="-1" aria-label="Previous day">‹</button><h1 id="dayname">Today</h1><button data-act="day" data-v="1" id="nextday" aria-label="Next day">›</button></div>
+<svg id="thali" viewBox="0 0 360 252" role="img"></svg><p id="left"></p></div></div>
+<style>
+.meals{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.meals button{border-radius:12px;padding:8px 2px;min-height:56px;background:var(--tile);font-weight:600;line-height:1.2}.meals button small{display:block;font-weight:400;font-size:13px;color:var(--mut)}.meals [aria-pressed=true]{background:var(--acc);color:var(--accink)}.meals [aria-pressed=true] small{color:var(--accink)}
+.find{display:grid;grid-template-columns:1fr 50px;gap:8px;margin:12px 0}.find input{min-height:50px}.cam{display:grid;place-items:center;border-radius:12px;background:var(--leaf);color:#fff;cursor:pointer}.cam:focus-within{outline:3px solid var(--acc)}.cam input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}.chips button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);white-space:nowrap;font-size:15px}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}.tile{position:relative;text-align:left;background:var(--tile);border-radius:14px;padding:11px 12px;min-height:78px;display:flex;flex-direction:column;justify-content:space-between;line-height:1.2}.tile b{font-weight:600;padding-right:22px}.tile span{font-size:14px;color:var(--mut)}.tile i{position:absolute;top:8px;right:8px;font-style:normal;font-weight:700;font-size:14px;background:var(--acc);color:var(--accink);border-radius:12px;min-width:24px;height:24px;padding:0 6px;display:grid;place-items:center}.tile:active{transform:scale(.97)}
+.cols{display:grid;gap:26px}@media(min-width:820px){.cols{grid-template-columns:1.35fr 1fr;align-items:start}}
+.note{background:var(--tile);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.mealbox{margin-top:16px}.item{display:grid;grid-template-columns:1fr auto;gap:10px;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--line);min-height:52px;align-items:center;line-height:1.25}.item img,.fimg{width:44px;height:44px;object-fit:cover;border-radius:9px}.item .row{gap:10px}
+</style>
+<div class="in"><div class="cols"><div>
+<div id="setup" class="note" hidden></div>
+<div class="meals" id="meals" role="group" aria-label="Meal"></div>
+<div class="find"><input id="q" type="search" placeholder="Search, or type: 2 roti, dal, curd" aria-label="Search foods" autocomplete="off" enterkeyhint="done"><label class="cam" title="Add from a photo"><input id="photo" type="file" accept="image/*" aria-label="Add food from a photo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></label></div>
+<div id="multi"></div><div class="chips" id="chips"></div><div class="tiles" id="tiles"></div><div id="more"></div>
+</div><div><h2 id="loghead">On your plate</h2><div id="log"></div></div></div></div>
+</section>
+<style>
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0 6px}.stat div{border-top:3px solid var(--line);padding-top:8px}.stat .num{font-size:27px;display:block}
+.blk{margin-top:32px}.blk>h2+p{margin:4px 0 12px}.plot{width:100%;height:210px;display:block;touch-action:pan-y}.plot text{font:13px Mukta,sans-serif;fill:var(--mut)}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:9px;padding:6px 10px;font-size:14px;line-height:1.3;max-width:200px}
+.bar{display:grid;grid-template-columns:minmax(92px,1fr) minmax(70px,1.5fr) minmax(72px,auto);gap:10px;align-items:center;padding:7px 0;width:100%;text-align:left;font-size:15px;line-height:1.2}.bar u{display:block;height:12px;border-radius:0 4px 4px 0;background:var(--tile);text-decoration:none;overflow:hidden}.bar u s{display:block;height:100%;background:var(--link);border-radius:0 4px 4px 0}.bar em{font-style:normal;text-align:right;font-size:14px}.bar em b{display:block}.low{color:var(--warn)}button.bar{min-height:44px;border-bottom:1px solid var(--line)}
+.split{display:flex;gap:2px;height:26px}.split s{display:block}.split s:first-child{border-radius:6px 0 0 6px}.split s:last-child{border-radius:0 6px 6px 0}.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:15px}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:right;padding:7px 6px;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--link)}
+.tw{display:grid;gap:0 36px}@media(min-width:820px){.tw{grid-template-columns:1fr 1fr}}
+</style>
+<section id="v-trends" hidden><div class="in" id="trends"></div></section>
+<section id="v-foods" hidden><div class="in"><div class="row sp wrap"><h1 style="font-size:32px">My foods</h1><button class="btn" data-act="newfood">New food</button></div><p class="mut" style="margin:6px 0 14px">Type a name and AI works out the nutrition. You check it once, then it's a one-tap food.</p><div id="myfoods"></div></div></section>
+<style>.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:14px 0}.form label{font-weight:600;font-size:15px}.form label input,.form label select{margin-top:4px;font-weight:400}</style>
+<section id="v-profile" hidden><div class="in"><h1 style="font-size:32px">Profile</h1><p class="mut" id="saveinfo"></p><div id="profile"></div></div></section>
+</main>
+<style>
+nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--bg);position:relative}nav button{min-height:58px;font-size:14px;font-weight:600;color:var(--mut);display:grid;place-items:center;align-content:center;gap:2px}#just button{color:inherit;min-height:44px;font-size:17px}#just .seg [aria-pressed=true]{color:var(--accink)}nav [aria-current=page]{color:var(--link)}nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#just{position:absolute;left:8px;right:8px;bottom:calc(100% + 8px);max-width:560px;margin:auto;background:var(--ink);color:var(--bg);border-radius:16px;padding:8px 8px 8px 14px;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;box-shadow:0 6px 24px #0005;line-height:1.2}#just .seg,.seg{display:flex;gap:4px}.seg button{min-width:44px;height:44px;border-radius:10px;font-weight:700;border:1px solid color-mix(in srgb,currentColor 35%,transparent)}.seg [aria-pressed=true]{background:var(--acc);color:var(--accink)}#just .seg+.seg{margin-top:0}
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(560px,100%);max-width:100%;max-height:92%;margin:auto auto 0;border-radius:20px 20px 0 0;overflow-y:auto}dialog::backdrop{background:#0009}@media(min-width:700px){dialog{margin:auto;border-radius:20px}}dialog .pad{padding:18px 16px 22px}.x{width:44px;height:44px;font-size:28px;line-height:1}.nut{display:grid;grid-template-columns:1fr 1fr;gap:0 22px;font-size:15px}.nut div{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.pic{width:100%;max-height:220px;object-fit:cover;border-radius:14px;margin:10px 0}.filebtn{position:relative;display:inline-grid;place-items:center;cursor:pointer}.filebtn input{position:absolute;opacity:0;inset:0;min-height:0}
+</style>
+<nav aria-label="Main"><div id="just" hidden role="status"></div>
+<button data-act="tab" data-v="today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="2"/><path d="M3 4v5M3 9v11M21 4c-2 2-2 6 0 8v8"/></svg>Today</button>
+<button data-act="tab" data-v="trends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/></svg>Trends</button>
+<button data-act="tab" data-v="foods"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0zM8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/></svg>My foods</button>
+<button data-act="tab" data-v="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-6 8-6s7 1 8 6"/></svg>Profile</button></nav></div>
+<dialog id="dlg" aria-label="Details"></dialog><div id="tip" hidden></div>
+<script src="foods.js"></script><script src="config.js"></script><script src="app.js"></script>
+</body></html>

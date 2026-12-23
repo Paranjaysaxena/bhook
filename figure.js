@@ -1,38 +1,41 @@
 /* The person on the home screen. k is calories eaten / daily target:
-   0 = hungry, about 1 = well fed and happy, above 1 = the belly grows, up to 1.8. He starts fresh each day. */
+   0 = hungry, about 1 = well fed and happy, above 1 = the belly grows, up to 1.8. Seen from the side so the belly shows. He starts fresh each day. */
 const Figure = (() => {
   const mix = (a,b,t) => a+(b-a)*t, clamp = (x,a,b) => Math.max(a,Math.min(b,x));
   const at = (k,a,b,c) => k<=1 ? mix(a,b,Math.max(0,k)) : mix(b,c,clamp((k-1)/.8,0,1));   // thin, healthy, very full
   const f = n => n.toFixed(1);
+  /* Side view, facing right, in white tones only. ink is the dark green behind him, used for thin lines */
   function draw(k,{woman=false,chew=false}={}) {
-    k = clamp(k,0,1.8); const W = at(k,20,28,66), S = at(k,25,30,41), H = at(k,19,25,46), L = at(k,10,13,21), A = at(k,8,10.5,17), F = at(k,21,24.5,34), J = at(k,0,0,1);
-    const skin = '#b9774b', dark = '#9c5f38', hair = '#221815', shirt = '#ef6a4c', shade = '#d4512f', shorts = '#234a73';
-    // chest runs down to the hips; the belly is a round shape in front of it
-    const w = at(k,20,27,46), cy = at(k,150,150,150), ry = at(k,20,27,46), over = clamp((k-1.12)*2.2,0,1);
-    const chest = `M${f(-S)} 103C${f(-S-2)} 125 ${f(-w)} 135 ${f(-w)} 158L${f(-H)} 182Q0 188 ${f(H)} 182L${f(w)} 158C${f(w)} 135 ${f(S+2)} 125 ${f(S)} 103Q0 91 ${f(-S)} 103Z`;
-    const belly = (dy,r) => `M${f(-W)} ${f(cy-dy)}C${f(-W)} ${f(cy-dy-r*1.05)} ${f(W)} ${f(cy-dy-r*1.05)} ${f(W)} ${f(cy-dy)}C${f(W)} ${f(cy-dy+r*1.12)} ${f(-W)} ${f(cy-dy+r*1.12)} ${f(-W)} ${f(cy-dy)}Z`;
-    const arm = s => { const x = s*(S-3), e = s*(Math.max(S,W*.96)+at(k,5,7,6)), h = s*(Math.max(w,W*.93)+at(k,3,6,9)); return `<path d="M${f(x)} 109Q${f(s*(S+at(k,6,8,16)))} 120 ${f(e)} 145Q${f(e)} 158 ${f(h)} 170" fill="none" stroke="${s>0?dark:skin}" stroke-width="${f(A)}" stroke-linecap="round"/><path d="M${f(x)} 109Q${f(s*(S+at(k,4,6,13)))} 117 ${f(s*(S+at(k,5,7,19)))} 131" fill="none" stroke="${s>0?shade:shirt}" stroke-width="${f(A+6)}" stroke-linecap="round"/>`; };
-    const leg = s => `<path d="M${f(s*H*.52)} 184V${212}" stroke="${s>0?dark:skin}" stroke-width="${f(L)}" stroke-linecap="round"/><path d="M${f(s*H*.52-L*.55)} 214h${f(L*1.1)}q${s*2+6} 1 ${s>0?8:2} 9h${f(-L*1.1-(s>0?8:2)-(s>0?0:8))}q-1 -8 ${s>0?0:2} -9z" fill="#f7f3ea"/>`;
-    const hungry = k<.3, happy = k>=.75 && k<=1.12, full = k>1.12, stuffed = k>1.45, ey = 57, ex = F*.4;
-    const eyes = stuffed ? [-1,1].map(s => `<path d="M${f(s*ex-5)} ${ey}q5 4 10 0" stroke="${hair}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`).join('') : `<g class="blink">${[-1,1].map(s => `<ellipse cx="${f(s*ex)}" cy="${ey}" rx="3" ry="${full?2.6:3.8}" fill="${hair}"/><circle cx="${f(s*ex+1)}" cy="${ey-1.4}" r="1" fill="#fff"/>`).join('')}</g>`;
-    const brow = [-1,1].map(s => `<path d="M${f(s*(ex-5))} 47L${f(s*(ex+5))} ${hungry?51:49}" stroke="${hair}" stroke-width="2.6" stroke-linecap="round"/>`).join('');
-    const mouth = chew ? `<ellipse class="chew" cx="0" cy="75" rx="6" ry="5" fill="#5d1f1a"/>` : hungry ? `<path d="M-7 78q7 -7 14 0" stroke="#5d1f1a" stroke-width="2.4" fill="none" stroke-linecap="round"/>` : happy ? `<path d="M-10 71h20q-2 11 -10 11t-10 -11z" fill="#5d1f1a"/><path d="M-8.500 71h17l-1 3.500h-15z" fill="#fff"/>` : stuffed ? `<ellipse cx="0" cy="76" rx="4" ry="3.200" fill="#5d1f1a"/>` : `<path d="M-8 73q8 ${full?5:8} 16 0" stroke="#5d1f1a" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
-    const tash = woman ? '' : `<path d="M0 67q-6 -4 -12 2q7 2 12 0q5 2 12 0q-6 -6 -12 -2z" fill="${hair}"/>`;
-    const id = 'bd'; // clip for the shaded side
-    return `<ellipse cx="0" cy="224" rx="${f(at(k,34,42,72))}" ry="6" fill="#06331f" opacity=".55"/>
-    ${woman?`<path d="M${f(-F-4)} 54Q${f(-F-8)} 98 ${f(-F+4)} 104H${f(F-4)}Q${f(F+8)} 98 ${f(F+4)} 54Z" fill="${hair}"/>`:''}
-    ${leg(-1)}${leg(1)}<path d="M${f(-H)} 170H${f(H)}L${f(H*.52+L*.75)} 200H${f(2)}L0 188L-2 200H${f(-H*.52-L*.75)}Z" fill="${shorts}"/>
-    <g class="breathe"><clipPath id="${id}"><path d="${chest}"/><path d="${belly(over*7,ry)}"/></clipPath>
-    <path d="${chest}" fill="${shirt}"/>${over?`<path d="${belly(0,ry)}" fill="${skin}"/><path d="M-3.500 ${f(cy+ry*.72)}q3.500 3.500 7 0" stroke="${dark}" stroke-width="2.200" fill="none" stroke-linecap="round" opacity="${f(clamp((k-1.35)*4,0,1))}"/>`:''}
-    <path d="${belly(over*7,ry)}" fill="${shirt}"/><path clip-path="url(#${id})" d="M${f(W*.4)} 90Q${f(W*.78)} 145 ${f(W*.25)} 200H99V90Z" fill="${shade}"/>
-    ${k>1.05?`<path d="M${f(-W*.5)} ${f(cy-ry*.62)}Q0 ${f(cy-ry*.86)} ${f(W*.5)} ${f(cy-ry*.62)}" stroke="${shade}" stroke-width="2" fill="none" stroke-linecap="round" opacity="${f(clamp((k-1.05)*3,0,.8))}"/>`:''}${arm(-1)}${arm(1)}</g>
-    <g class="head"><path d="M-9 78h18v20q-9 7 -18 0z" fill="${dark}"/>${J>.25?`<ellipse cx="0" cy="${f(84+J*3)}" rx="${f(F*.72)}" ry="${f(6+J*4)}" fill="${dark}"/>`:''}
-    <circle cx="${f(-F)}" cy="61" r="5" fill="${skin}"/><circle cx="${f(F)}" cy="61" r="5" fill="${dark}"/>
-    <path d="M${f(-F)} 54C${f(-F)} 26 ${f(F)} 26 ${f(F)} 54C${f(F+J*3)} 80 ${f(F*.55)} 90 0 90S${f(-F-J*3)} 80 ${f(-F)} 54Z" fill="${skin}"/>
-    <path d="M${f(-F-1)} 53C${f(-F-3)} 22 ${f(-F*.2)} 20 6 22C${f(F)} 22 ${f(F+4)} 36 ${f(F+1)} 53C${f(F-2)} 44 ${f(F*.6)} 39 ${f(F*.1)} 40C${f(-F*.5)} 41 ${f(-F*.8)} 44 ${f(-F-1)} 53Z" fill="${hair}"/>
-    ${brow}${eyes}<path d="M0 59q3 5 -1 6" stroke="${dark}" stroke-width="2" fill="none" stroke-linecap="round"/>${k>.6?[-1,1].map(s => `<circle cx="${f(s*F*.62)}" cy="69" r="${f(3.5+J*2)}" fill="#e0654a" opacity=".45"/>`).join(''):''}${mouth}${tash}
-    ${stuffed?`<path d="M${f(F+7)} 40q5 8 0 11q-5 -3 0 -11z" fill="#8fd3ff"/>`:''}</g>
-    ${hungry?`<g class="growl" stroke="#fff" stroke-width="2.200" fill="none" stroke-linecap="round" opacity=".85"><path d="M-46 146q-4 -4 0 -8t0 -8"/><path d="M46 146q4 -4 0 -8t0 -8"/></g>`:''}`;
+    k = clamp(k,0,1.8); const white = '#fff', soft = '#e4eee8', mid = '#c6d7cd', deep = '#9db5a8', ink = '#0a4a2f';
+    const hungryBy = clamp(1-k/.4,0,1), overBy = clamp((k-1.05)/.35,0,1), bend = (a,b,c) => a*hungryBy+c*overBy+b*(1-hungryBy-overBy);
+    const chest = at(k,13,17,31), belly = at(k,5,17,84), by = at(k,146,150,157), low = at(k,12,24,37), back = at(k,-15,-18,-30), seat = at(k,-17,-22,-37), leg = at(k,11,15,25), jaw = at(k,0,0,1), F = at(k,.92,1,1.13);
+    const hungry = k<.3, happy = k>=.75 && k<=1.12, stuffed = k>1.45, line = (d,w=2,c=ink,o=1) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${f(o)}"/>`;
+    const front = `C${f(chest+3)} 98 ${f(chest+4)} 110 ${f(chest+1)} 120C${f(mix(chest,belly,.62))} ${f(by-at(k,20,21,34))} ${f(belly)} ${f(by-at(k,14,14,25))} ${f(belly)} ${f(by)}C${f(belly)} ${f(by+low*.8)} ${f(mix(14,belly,.62))} ${f(at(k,178,180,190))} ${f(at(k,11,15,24))} 184`;
+    const body = `M7 88${front}L${f(seat*.8)} 186C${f(seat-3)} 180 ${f(seat-2)} 164 ${f(back+3)} 152C${f(back-1)} 136 ${f(back-6)} 116 ${f(at(k,-15,-17,-23))} 104Q-14 94 -8 88Z`;
+    const limb = (x,c,sh) => `<path d="M${f(x)} 182V212" stroke="${c}" stroke-width="${f(leg)}"/><path d="M${f(x-leg*.55)} 221v-7q0 -4 4 -4h${f(leg*.75)}q2 5 9 6q6 1 6 5z" fill="${sh}"/>`;
+    const thigh = (x,c) => `<path d="M${f(x-leg*.72)} 176H${f(x+leg*.8)}L${f(x+leg*.68)} 201H${f(x-leg*.68)}Z" fill="${c}"/>`;
+    // the near arm: holds the stomach when hungry, hangs when well fed, rests on the belly when full
+    const sx = at(k,-3,-3,-5), hx = bend(belly+1,3,belly*.72), hy = bend(150,171,by-at(k,14,14,26)), ex = bend(-17,-9,at(k,-10,-10,-2)), ey = bend(138,140,143), A = at(k,8,10,16);
+    const arm = `<path d="M${f(sx)} 108Q${f(ex)} ${f(mix(108,ey,.6))} ${f(ex)} ${f(ey)}Q${f(ex+2)} ${f(mix(ey,hy,.7))} ${f(hx)} ${f(hy)}"`;
+    const eye = stuffed ? line('M10 55q4 3 8 0',2.4) : `<ellipse class="blink" cx="14" cy="54" rx="2.300" ry="3.200" fill="${ink}"/>`;
+    const mouth = chew ? `<ellipse class="chew" cx="17" cy="76" rx="5" ry="4" fill="${ink}"/>` : hungry ? line('M12 79q4 -5 9 -3') : happy ? `<path d="M9 73q6 2 13 0q0 8 -6 8t-7 -8z" fill="${ink}"/>` : stuffed ? `<ellipse cx="18" cy="76" rx="2.600" ry="2.600" fill="${ink}"/>` : line('M11 75q4 3 10 0');
+    return `<g transform="translate(${f(at(k,0,-2,-26))} 0)"><ellipse cx="${f(at(k,2,4,20))}" cy="222" rx="${f(at(k,30,36,66))}" ry="5.500" fill="#06331f" opacity=".55"/>
+    ${limb(at(k,4,5,8),mid,mid)}${limb(at(k,-5,-6,-10),soft,white)}${thigh(at(k,4,5,8),deep)}${thigh(at(k,-5,-6,-10),mid)}
+    <g class="breathe"><path d="${body}" fill="${white}"/><clipPath id="bd"><path d="${body}"/></clipPath>
+    <g clip-path="url(#bd)"><path d="M${f(back-12)} 90Q${f(back+13)} 140 ${f(seat+14)} 190H-60V90Z" fill="${soft}"/>
+    ${overBy>0?`<path d="M${f(back)} ${f(181-overBy*3)}Q${f(belly*.45)} ${f(by+low*mix(1.05,.62,overBy))} ${f(belly+6)} ${f(by+low*mix(.95,.18,overBy))}V205H-60Z" fill="${mid}"/>${line(`M${f(back)} ${f(181-overBy*3)}Q${f(belly*.45)} ${f(by+low*mix(1.05,.62,overBy))} ${f(belly+6)} ${f(by+low*mix(.95,.18,overBy))}`,1.8,ink,.55)}`:line(`M${f(seat)} 180Q0 184 ${f(belly+6)} 178`,1.8,ink,.45)}</g>
+    ${k>1.4?`<path d="M${f(belly*.93)} ${f(by+low*.42)}q-4 0 -4 4" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round" opacity=".7"/>`:''}
+    ${arm} fill="none" stroke="${ink}" stroke-width="${f(A+3)}" stroke-linecap="round" opacity=".28"/>${arm} fill="none" stroke="${soft}" stroke-width="${f(A)}" stroke-linecap="round"/>
+    <path d="M${f(sx)} 108Q${f(mix(sx,ex,.8))} 116 ${f(mix(sx,ex,.9))} 127" fill="none" stroke="${white}" stroke-width="${f(A+6)}" stroke-linecap="round"/>${line(`M${f(mix(sx,ex,.9)-A*.62)} 134q${f(A*.6)} 4 ${f(A*1.3)} 0`,1.8,ink,.45)}</g>
+    <g class="head"><path d="M-9 78H8L${f(8+jaw*4)} 97Q0 102 -10 95Z" fill="${mid}"/><g transform="translate(0 60) scale(${F.toFixed(3)}) translate(0 -60)">
+    ${woman?`<path d="M-8 28C-34 28 -30 66 -31 96Q-20 104 -9 96L-6 60Z" fill="${deep}"/>`:''}
+    ${jaw>.15?`<ellipse cx="7" cy="${f(86+jaw*3)}" rx="${f(13+jaw*3)}" ry="${f(5+jaw*5)}" fill="${soft}"/>`:''}
+    <path d="M-20 60C-24 34 -5 25 8 29C18 32 21 41 20 49L27.500 61Q28.500 65.500 22 66.500L23 71.500L21 74.500L22.500 78.500Q22 ${f(88+jaw*2)} 11 ${f(89+jaw*2)}L2 ${f(87+jaw*3)}C-12 88 -19 78 -20 60Z" fill="${white}"/>
+    <path d="M-21 64C-28 34 -8 21 8 23C20 25 23 33 21 41C12 37 6 40 0 46C-3 50 -4 54 -5 58L-10 58L-11 70Q-19 72 -21 64Z" fill="${deep}"/>
+    <path d="M-7 58q7 -4 7 3q0 6 -5 6" fill="${soft}" stroke="${ink}" stroke-width="1.600" stroke-linecap="round" opacity=".9"/>
+    ${line(hungry?'M9 48L18 44':'M9 46Q14 43 19 46',2.4)}${eye}${mouth}${woman?'':`<path d="M9 71q7 -6 14 -3q-1 5 -14 3z" fill="${deep}"/>`}
+    ${stuffed?`<path d="M-1 36q5 8 0 11q-5 -3 0 -11z" fill="${white}" stroke="${ink}" stroke-width="1" transform="translate(30 0)"/>`:''}</g></g>
+    ${hungry?`<g class="growl" stroke="#fff" stroke-width="2.200" fill="none" stroke-linecap="round"><path d="M32 158q5 -4 0 -9t0 -9"/><path d="M41 155q4 -3 0 -7t0 -7"/></g>`:''}</g>`;
   }
   let shown = null, frame = 0, chewUntil = 0;
   /* Moves smoothly from the last shape to the new one, chewing when food was just added */

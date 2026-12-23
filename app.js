@@ -17,7 +17,7 @@ const nice = (s,o={weekday:'short',day:'numeric',month:'short'}) => parse(s).toL
 /* ---------- rounding: always friendly numbers ---------- */
 const fmt = n => Math.round(n).toLocaleString();
 const about = k => k<=0?0:k<100?Math.max(5,Math.round(k/10)*10):Math.round(k/25)*25;
-const aboutDay = k => Math.round(k/50)*50;
+const aboutDay = k => k<=0?0:k<100?Math.max(5,Math.round(k/5)*5):k<500?Math.round(k/25)*25:Math.round(k/50)*50; // finer when small, so a black coffee never reads as 0
 const amt = (v,i) => { const u = NUTRIENTS[i][2]; return (v>=100?fmt(Math.round(v/5)*5):v>=10?Math.round(v):Math.round(v*10)/10) + (u==='kcal'?'':' '+u); };
 const qty = q => q===.5?'½':q%1?Math.floor(q)+'½':String(q);
 

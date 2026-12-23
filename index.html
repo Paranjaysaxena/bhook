@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bhook</title>
-<meta name="claude:search" content="A food and calorie tracker that aims for good averages, not exact numbers. Type a meal in plain words, add a photo if you like, and AI splits it into foods with their nutrition. The home screen is a steel thali on a banana leaf that fills up through the day; other tabs show trends, vitamins and minerals, your own foods and a profile with country settings. The log is kept in the person’s own Google Sheet. Also called a diet tracker, food diary or nutrition log.">
+<meta name="claude:search" content="A food and calorie tracker that aims for good averages, not exact numbers. Type a meal in plain words, add a photo if you like, and AI splits it into foods with their nutrition. The home screen shows a cartoon person who starts the day hungry, looks happy near the calorie target and grows rounder past it; other tabs show trends, vitamins and minerals, your own foods and a profile with country settings. The log is kept in the person’s own Google Sheet. Also called a diet tracker, food diary or nutrition log.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -25,7 +25,7 @@ input,select{width:100%;min-height:46px;border:1px solid var(--line);border-radi
 .band .in{padding:10px 12px 14px;max-width:430px;position:relative}
 .day{display:flex;align-items:center;justify-content:space-between}.day button{width:44px;height:44px;font-size:26px;border-radius:50%}.day h1{font-size:24px;text-align:center}
 #thali{display:block;width:100%;height:auto}#thali text{font-family:Mukta,sans-serif;fill:#fff}#thali .big{font:700 29px "Baloo 2",sans-serif;fill:#16241c}#thali .in2{fill:#3b4a41;font-size:13px}#thali .lb{font-size:14.5px;font-weight:600}#thali .v{font-size:14px}
-#left{text-align:center;font-weight:600;font-size:17px}
+#left{text-align:center;font-weight:600;font-size:16px;line-height:1.3;margin-top:4px}#left .num{font-size:30px}.blink{animation:blink 4.2s infinite;transform-box:fill-box;transform-origin:center}.breathe{animation:breathe 3.2s ease-in-out infinite;transform-origin:0 182px}.head{animation:nod 3.2s ease-in-out infinite}.chew{animation:chew .32s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}.growl{animation:growl 1.1s ease-in-out infinite alternate}@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}@keyframes breathe{50%{transform:scale(1.025,1.012)}}@keyframes nod{50%{transform:translateY(-1px)}}@keyframes chew{from{transform:scale(1,.4)}to{transform:scale(.8,1)}}@keyframes growl{from{opacity:.25}to{opacity:.95}}
 </style>
 <style>
 .spin{display:inline-block;width:18px;height:18px;border:3px solid color-mix(in srgb,currentColor 30%,transparent);border-top-color:currentColor;border-radius:50%;animation:sp .9s linear infinite;vertical-align:-3px}@keyframes sp{to{transform:rotate(1turn)}}@media (prefers-reduced-motion:reduce){.spin{border-style:dotted}}
@@ -79,5 +79,5 @@ dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(560px,
 <button data-act="tab" data-v="foods"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0zM8 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/></svg>Foods</button>
 <button data-act="tab" data-v="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-6 8-6s7 1 8 6"/></svg>Profile</button></nav></div>
 <dialog id="dlg" aria-label="Details"></dialog><div id="tip" hidden></div>
-<script src="foods.js"></script><script src="options.js"></script><script src="config.js"></script><script src="store.js"></script><script src="app.js"></script>
+<script src="foods.js"></script><script src="options.js"></script><script src="config.js"></script><script src="figure.js"></script><script src="store.js"></script><script src="app.js"></script>
 </body></html>

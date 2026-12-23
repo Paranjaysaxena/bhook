@@ -177,7 +177,22 @@ function toast(m) { clearTimeout(jt); const b = $('just'); b.innerHTML = `<div s
 
 /* ---------- today ---------- */
 $('veins').innerHTML = [...Array(17)].map((_,i) => { const x = i*30-40; return `<path d="M${x} 190Q${x+30} 90 ${x+95} 0M${x} 190Q${x+30} 280 ${x+95} 360"/>`; }).join('');
+const homePic = () => { try { return localStorage.getItem('bhook-home') || 'person'; } catch { return 'person'; } };
+function homeStatus(t,g) {
+  const left = g.kcal-t[0]; const m = !t[0] ? (U.date===today()?(homePic()==='person'?'Hungry! Type what you had to start.':'Your plate is empty. Type what you had to start.'):'Nothing logged this day') : Math.abs(left)<=g.kcal*.1 ? 'On track for the day' : left>0 ? `About ${fmt(aboutDay(left))} kcal left` : `About ${fmt(aboutDay(-left))} kcal over. Your weekly average matters more.`; $('left').innerHTML = `${homePic()==='person'?`<b class="num">${fmt(aboutDay(t[0]))}</b> of ${fmt(g.kcal)} kcal<br>`:''}<span>${esc(m)}</span>`;
+}
+/* A person who starts the day hungry, is happiest around the target, and grows past it */
+let figDay = null;
+function person() {
+  const t = sum(items(U.date)), g = goals(), pc = t[0]/g.kcal, C = 2*Math.PI*113, svg = $('thali');
+  if (!$('fig')) svg.innerHTML = `<circle cx="180" cy="126" r="113" fill="#0a4a2f"/><circle cx="180" cy="126" r="113" fill="none" stroke="#ffffff30" stroke-width="7"/><circle id="ring" cx="180" cy="126" r="113" fill="none" stroke-width="7" stroke-linecap="round" transform="rotate(-90 180 126)"/><g id="macros"></g><g transform="translate(180 10) scale(.94)"><g id="fig"></g></g>`;
+  $('ring').setAttribute('stroke',pc>1.1?'#ff8a73':'#ffb81c'); $('ring').setAttribute('opacity',pc>0?1:0); $('ring').setAttribute('stroke-dasharray',`${C*Math.min(1,pc)} ${C}`);
+  $('macros').innerHTML = [['p',0,0,'Protein'],['c',1,0,'Carbs'],['fi',0,1,'Fibre'],['f',1,1,'Fat']].map(([k,r,b,n]) => { const v = t[IX[k]], x = r?358:2, y = b?218:16, a = r?'text-anchor="end"':'', w = 62*Math.min(1,v/g[k]); return `<text class="lb" x="${x}" y="${y}" ${a}>${n}</text><text class="v" x="${x}" y="${y+17}" ${a}>${Math.round(v)} / ${Math.round(g[k])} g</text><rect x="${r?296:2}" y="${y+23}" width="62" height="6" rx="3" fill="#ffffff30"/><rect x="${r?358-w:2}" y="${y+23}" width="${w.toFixed(1)}" height="6" rx="3" fill="#fff"/>`; }).join('');
+  Figure.show($('fig'),pc,{woman:S.prof.sex==='f',jump:figDay!==U.date+S.ready}); figDay = U.date+S.ready;
+  svg.setAttribute('aria-label',`About ${fmt(aboutDay(t[0]))} of ${fmt(g.kcal)} kcal. The person looks ${pc<.3?'hungry':pc<=1.12?'healthy':'overfull'}.`); homeStatus(t,g);
+}
 function thali() {
+  if (homePic()==='person') return person();
   const t = sum(items(U.date)), g = goals(), pc = t[0]/g.kcal, C = 2*Math.PI*119;
   const bowls = [['p',-61,-57,'Protein'],['c',61,-57,'Carbs'],['fi',-61,57,'Fibre'],['f',61,57,'Fat']];
   $('thali').innerHTML = `<defs><linearGradient id="st" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fbfcfc"/><stop offset="1" stop-color="#b9c4c1"/></linearGradient><linearGradient id="bw" x1="1" y1="1" x2="0" y2="0"><stop stop-color="#f4f7f6"/><stop offset="1" stop-color="#8f9d99"/></linearGradient></defs>
@@ -186,7 +201,7 @@ function thali() {
   ${bowls.map(([k,x,y,n]) => { const v = t[IX[k]], r = Math.sqrt(Math.min(1,v/g[k]))*27, X = 180+x, Y = 126+y, L = x<0, ly = y<0?16:228; return `<circle cx="${X}" cy="${Y}" r="33" fill="url(#bw)"/><circle cx="${X}" cy="${Y}" r="28.5" fill="#c9d2cf"/><circle cx="${X}" cy="${Y}" r="${r.toFixed(1)}" fill="var(--${k})"/>${r>8?`<path d="M${X-r*.55} ${Y-r*.35}A${r*.66} ${r*.66} 0 0 1 ${X+r*.1} ${Y-r*.64}" stroke="#fff" stroke-width="2.5" fill="none" opacity=".5" stroke-linecap="round"/>`:''}<text class="lb" x="${L?2:358}" y="${ly}" ${L?'':'text-anchor="end"'}>${n}</text><text class="v" x="${L?2:358}" y="${ly+17}" ${L?'':'text-anchor="end"'}>${Math.round(v)} / ${Math.round(g[k])} g</text>`; }).join('')}
   <text class="big" x="180" y="131" text-anchor="middle">${fmt(aboutDay(t[0]))}</text><text class="in2" x="180" y="147" text-anchor="middle">of ${fmt(g.kcal)} kcal</text>`;
   $('thali').setAttribute('aria-label',`About ${fmt(aboutDay(t[0]))} of ${fmt(g.kcal)} kcal. ${bowls.map(([k,,,n]) => `${n} ${Math.round(t[IX[k]])} of ${Math.round(g[k])} grams`).join(', ')}`);
-  const left = g.kcal-t[0]; $('left').textContent = !t[0] ? (U.date===today()?'Your plate is empty. Type what you had to start.':'Nothing logged this day') : Math.abs(left)<=g.kcal*.1 ? 'On track for the day' : left>0 ? `About ${fmt(aboutDay(left))} kcal left` : `About ${fmt(aboutDay(-left))} kcal over. Your weekly average matters more.`;
+  homeStatus(t,g);
 }
 /* The one way to log: text, a photo, or both */
 let pic = null;                              // photo waiting to be sent with the text
@@ -302,6 +317,7 @@ function renderProfile() {
   <label>Goal<select id="goal">${opt(GOALS,p.goal)}</select></label>
   <label>What you eat<select id="diet">${opt(DIETS,p.diet)}</select></label>
   <label>Home cooking<select id="oil">${opt(OILS,p.oil)}</select></label>
+  <label>Home picture<select id="homepic">${opt({person:'Person',thali:'Thali'},homePic())}</select></label>
   <label>Own calorie target<input id="target" inputmode="numeric" placeholder="Automatic" value="${esc(p.target)}"></label></div><div id="psum"></div><div id="sheetbox"></div>
   <div class="row wrap" style="margin-top:20px"><button class="btn alt" data-act="copy">Copy my log as CSV</button><claude-share></claude-share></div><p class="mut sm" style="margin-top:18px">Every number is a rounded average for a typical recipe. Bhook is for spotting patterns, not for managing a medical condition.</p>`; summary(); sheetBox();
 }
@@ -315,6 +331,7 @@ function summary() {
   <p class="mut sm">For ${esc(c.name)}: ${esc(guide().name)} vitamin and mineral needs, healthy BMI up to ${c.bmi}${c.fast>1?`, fast-food servings ${Math.round(c.fast*100-100)}% bigger`:''}. Changing country or home cooking affects foods you log from now on.</p>`;
 }
 function saveProfile(id,raw) {
+  if (id==='homepic') { try { localStorage.setItem('bhook-home',raw); } catch {} figDay = null; $('thali').innerHTML = ''; return toast('Home picture changed'); }
   const v = String(raw).trim(), num = parseFloat(v.replace(',','.')), p = {}; const range = (n,a,b) => n>=a && n<=b;
   if (id==='weight') { const k = country().imperial?num/2.20462:num; if (!v) return; if (!range(k,25,350)) return toast('That weight looks off'); return setWeight(k); }
   if (id==='ft'||id==='inch') { const cm = ((parseFloat($('ft').value)||0)*12+(parseFloat($('inch').value)||0))*2.54; if (!range(cm,100,230)) return; p.height = Math.round(cm); }

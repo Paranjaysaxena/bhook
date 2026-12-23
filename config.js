@@ -1,4 +1,4 @@
-/* Country settings, nutrient guidelines and default foods.
+/* Country settings, and nutrient guidelines.
    Guidelines are daily adult values as [men, women]; "not set" uses the average of the two. */
 const GUIDES = {
   in:{name:'ICMR-NIN 2020 (India)',fi:[30,25],na:[2000,2000],ca:[1000,1000],fe:[19,29],mg:[440,370],k:[3500,3500],zn:[17,13.2],va:[1000,840],vc:[80,65],vd:[15,15],b12:[2.2,2.2],b9:[300,220]},
@@ -19,11 +19,6 @@ const CUISINE_GROUPS = {
   indian:[],
   asian:['Rice','Chinese and Asian','Fish and seafood','Chicken, meat','Eggs','Vegetable dishes'],
   western:['Breakfast','Sandwiches, burgers, fast food','World meals and soups','Salads and raw veg','Chicken, meat','Eggs']
-};
-const STAPLES = {
-  indian:{b:'poha,roti,aloo-paratha,idli,plain-dosa,upma,boiled-egg,omelette,oats-with-milk,besan-chilla,chai,milk,banana,brown-bread,curd',l:'roti,dal,steamed-rice,curd,mixed-veg,rajma,chole,palak-paneer,chicken-curry,green-salad,aloo-gobi,bhindi,raita,khichdi,ghee',s:'chai,milk-coffee,banana,apple,roasted-chana,almonds,samosa,marie-biscuit,roasted-makhana,sprouts-salad,namkeen,nimbu-pani,whey-protein-in-water,peanuts',d:'roti,dal,mixed-veg,steamed-rice,paneer-bhurji,chicken-curry,khichdi,egg-curry,curd,green-salad,paneer-butter-masala,lauki,veg-pulao,milk'},
-  asian:{b:'fried-egg,oats-with-milk,steamed-rice,white-bread,banana,milk-coffee,soy-milk,vegetable-soup',l:'steamed-rice,chicken-fried-rice,veg-noodles,stir-fried-vegetables,tofu-stir-fry,thai-green-curry,pho,chilli-chicken',s:'green-tea,apple,orange,chicken-momos,mixed-nuts,milk-coffee,boiled-egg',d:'steamed-rice,grilled-fish,stir-fried-vegetables,sushi,ramen-bowl,bibimbap,hot-and-sour-soup,tofu'},
-  western:{b:'scrambled-eggs,oats-with-milk,butter-toast,cornflakes-with-milk,avocado-toast,greek-yogurt,banana,latte,black-coffee,bagel',l:'chicken-sandwich,chicken-salad,tomato-soup,burrito,tuna-canned,veg-sandwich,greek-salad,quinoa,lentil-soup',s:'apple,mixed-nuts,greek-yogurt,banana,protein-bar,black-coffee,dark-chocolate,hummus',d:'grilled-salmon,chicken-breast-grilled,steamed-vegetables,baked-potato,red-sauce-pasta,spaghetti-bolognese,margherita-pizza,steak,green-salad'}
 };
 const ACTIVITY = {1.25:'Mostly sitting',1.4:'Some walking',1.55:'Gym 3–5 days a week',1.7:'Very active'};
 const GOALS = {lose:'Lose weight',gentle:'Lose slowly',keep:'Stay the same',gain:'Gain weight'};

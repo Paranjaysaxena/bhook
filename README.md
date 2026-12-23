@@ -1,6 +1,6 @@
 # Bhook
 
-A food and calorie tracker that is roughly right on purpose. Tap a food to log one normal portion, type `2 roti, dal, curd`, or use a photo.
+A food and calorie tracker that is roughly right on purpose. Type `2 roti, dal, curd`, add a photo if you like, and AI splits it into foods.
 
 Your food log lives in **your own Google Sheet**. Every person gets their own copy, built from `sheet-template.json`. No sheet id is in the code.
 
@@ -18,7 +18,7 @@ It runs in two places from the same files, with no build step:
 | `site-config.json` | Google sign-in id for the public website |
 | `options.js` | What each food assumes, and choices such as sugar, milk, oil or crust |
 | `foods.js` | 536 foods as recipes, plus average nutrition per ingredient |
-| `config.js` | Countries, nutrient guidelines, default foods by cuisine |
+| `config.js` | Countries and nutrient guidelines |
 
 ## How the numbers work
 

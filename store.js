@@ -110,6 +110,8 @@ const Store = (() => {
   async function build(id) {              // safe to run again after an interruption
     const tpl = await template(); tell({phase:'setup',progress:.2,step:'Copying the Bhook template'});
     if (!(await io.tabs(id)).some(t => t.title === 'Settings')) await io.batch(id,tpl.requests);
+    // New sheets can start on GMT, which would make TODAY() in the summary wrong for part of the day
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone; if (timeZone) await io.batch(id,[{updateSpreadsheetProperties:{properties:{timeZone},fields:'timeZone'}}]).catch(() => {});
     for (const v of tpl.values) await io.set(id,v.range,v.values);
     const rows = buildFoods().map(T.foods.row), N = 180;
     for (let i=0;i<rows.length;i+=N) { tell({progress:.4+.5*i/rows.length,step:`Adding ${rows.length} foods`}); const p = rows.slice(i,i+N); await io.set(id,`'Food catalogue'!A${i+2}:Y${i+1+p.length}`,p); }

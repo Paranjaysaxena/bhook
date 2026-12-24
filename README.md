@@ -28,6 +28,10 @@ It runs in two places from the same files, with no build step:
 - Country sets the nutrient guideline, healthy BMI range, units, fast-food serving size and which foods come first.
 - Logged entries keep their own copy of the numbers, so later changes don't rewrite history.
 
+## Supplements
+
+Each one is set up once from its label, then ticked off daily. A ticked supplement is a food log row with the meal "Supplements", so its nutrients count in the totals. Omega 3 and creatine are kept in the app data, not as nutrient columns. Bhook tracks what you take and flags US adult upper limits. It doesn't suggest doses.
+
 ## Add a food to the catalogue
 
 Add a line to `FOOD_TEXT` in `foods.js`:
@@ -46,6 +50,7 @@ You can also add foods in the sheet itself, on the Food catalogue tab.
 | Daily | Totals per day, worked out from the food log |
 | Food log | One row per food eaten |
 | Food catalogue | Every food with 18 nutrients, including your own |
+| Supplements | What you take, how often, and what one serving holds. Older sheets get this tab when you add your first one |
 | Saved meals, Weight, Settings | The rest of your data |
 
 You can add a food log row by hand with just a date, meal, food and quantity. Bhook fills in the rest if the food is in the catalogue. Leave the grey id and app data columns alone.

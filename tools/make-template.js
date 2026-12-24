@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path');
 const {NUTRIENTS} = require('../foods.js');
 const L = i => String.fromCharCode(65+i), head = NUTRIENTS.map(([k,n,u]) => `${n.replace(/[()]/g,'')} (${u})`), LAST = 200000;
 const green = {red:.055,green:.353,blue:.227}, white = {red:1,green:1,blue:1};
-const TABS = [['Summary',60,17],['Daily',4000,21],['Food log',40000,26],['Food catalogue',3000,25],['Saved meals',500,4],['Weight',4000,2],['Settings',40,3]];
+const TABS = [['Summary',60,17],['Daily',4000,21],['Food log',40000,26],['Food catalogue',3000,25],['Saved meals',500,4],['Weight',4000,2],['Settings',40,3],['Supplements',200,6]];
 const r = [], rng = (s,r0,r1,c0,c1) => ({sheetId:s,...(r0!=null?{startRowIndex:r0}:{}),...(r1!=null?{endRowIndex:r1}:{}),...(c0!=null?{startColumnIndex:c0}:{}),...(c1!=null?{endColumnIndex:c1}:{})});
 const fmt = (range,f) => r.push({repeatCell:{range,cell:{userEnteredFormat:f},fields:Object.keys(f).map(k => 'userEnteredFormat.'+k).join(',')}});
 const width = (s,a,b,px) => r.push({updateDimensionProperties:{range:{sheetId:s,dimension:'COLUMNS',startIndex:a,endIndex:b},properties:{pixelSize:px},fields:'pixelSize'}});
@@ -17,7 +17,7 @@ for (let s=1;s<TABS.length;s++) fmt(rng(s,0,1),{backgroundColor:green,textFormat
 for (const s of [1,2,5]) fmt(rng(s,1,null,0,1),{numberFormat:{type:'DATE',pattern:'yyyy-mm-dd'},horizontalAlignment:'LEFT'});
 fmt(rng(1,1,null,1,19),{numberFormat:{type:'NUMBER',pattern:'[>=20]#,##0;0.0'}}); fmt(rng(6,1,null,1,2),{horizontalAlignment:'LEFT'});
 const grey = {textFormat:{foregroundColor:{red:.6,green:.6,blue:.6}},wrapStrategy:'CLIP'};
-fmt(rng(2,1,null,6,8),grey); fmt(rng(3,1,null,23,25),grey); fmt(rng(4,1,null,2,4),grey);
+fmt(rng(2,1,null,6,8),grey); fmt(rng(3,1,null,23,25),grey); fmt(rng(4,1,null,2,4),grey); fmt(rng(7,1,null,4,6),grey);
 width(0,0,1,190); width(0,5,6,150); width(1,1,19,88); width(2,2,4,190); width(2,6,8,60); width(2,8,26,88); width(3,0,3,190); width(3,4,22,88); width(3,23,25,60); width(4,0,2,300); width(4,2,4,60); width(6,0,1,190); width(6,2,3,420);
 r.push({setBasicFilter:{filter:{range:rng(3,0,null,0,25)}}});
 const chart = (title,type,sheet,col,row) => r.push({addChart:{chart:{spec:{title,basicChart:{chartType:type,legendPosition:'NO_LEGEND',headerCount:1,domains:[{domain:{sourceRange:{sources:[rng(sheet,0,1000,0,1)]}}}],series:[{series:{sourceRange:{sources:[rng(sheet,0,1000,col,col+1)]}},targetAxis:'LEFT_AXIS'}]}},position:{overlayPosition:{anchorCell:{sheetId:0,rowIndex:row,columnIndex:8},widthPixels:620,heightPixels:260}}}}});
@@ -35,6 +35,7 @@ const values = [
   {range:'Daily!T2:U2',values:[['=ARRAYFORMULA(IF(A2:A="","",TEXT(A2:A,"ddd")))','=ARRAYFORMULA(IF(A2:A="","",IF(B2:B>=Settings!B13*Summary!E6,"Yes","No")))']]},
   {range:"'Food log'!A1:Z1",values:[['Date','Meal','Food','Portion','Quantity','Size','Entry id','App data',...head]]},
   {range:"'Food catalogue'!A1:Y1",values:[['Food','One portion','Group','Suits',...head,'Source','Food id','App data']]},
+  {range:'Supplements!A1:F1',values:[['Supplement','One serving','Servings a day','What’s in one serving','Supplement id','App data']]},
   {range:"'Saved meals'!A1:D1",values:[['Meal','Foods','Meal id','App data']]},
   {range:'Weight!A1:B1',values:[['Date','Weight (kg)']]},
   {range:'Settings!A1:C1',values:[['Setting','Value','What it does']]},

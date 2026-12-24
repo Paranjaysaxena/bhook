@@ -8,7 +8,7 @@
    Changes show at once, wait in an outbox kept in this browser, and are written by row id, so a retry never duplicates. */
 const Store = (() => {
   const TEXT = s => "'" + String(s ?? ''), NUM = s => { const n = parseFloat(String(s ?? '').replace(/,/g,'')); return isFinite(n) ? n : 0; };
-  const MEAL = {b:'Breakfast',l:'Lunch',s:'Snacks',d:'Dinner'}, SIZES = {S:'Small',M:'Normal',L:'Large'}, SUITS = ['Vegan','Vegetarian','Has egg','Meat or fish'];
+  const MEAL = {b:'Breakfast',l:'Lunch',s:'Snacks',d:'Dinner',x:'Supplements'}, SIZES = {S:'Small',M:'Normal',L:'Large'}, SUITS = ['Vegan','Vegetarian','Has egg','Meat or fish'];
   const back = (o,v) => Object.keys(o).find(k => o[k].toLowerCase() === String(v ?? '').trim().toLowerCase());
   const json = s => { try { return JSON.parse(s) || {}; } catch { return {}; } }, r3 = v => +(+v).toPrecision(3), mul = e => e.q * ({S:.7,L:1.4}[e.s] || 1);
   const PROFILE = [['country','Country','Sets nutrient targets, units and which foods come first'],['sex','Sex','m or f, for your calorie target'],['age','Age','Years'],['height','Height','cm'],['weight','Starting weight','kg. Newer weights are on the Weight tab'],['activity','Activity','1.25 mostly sitting to 1.7 very active'],['goal','Goal','lose, gentle, keep or gain'],['diet','What you eat','0 vegan, 1 vegetarian, 2 eggs, 3 everything'],['oil','Home cooking','0.6 light on oil, 1 normal, 1.5 heavy'],['target','Own calorie target','Empty means automatic']];
@@ -16,10 +16,11 @@ const Store = (() => {
   /* Each table: tab, last column, column holding the id, and how a row is written and read */
   const T = {
     log:{tab:'Food log',gid:2,end:'Z',id:'G',
-      row:e => [e.d,MEAL[e.m],TEXT(e.nm),TEXT(e.pt),e.q,SIZES[e.s],TEXT(e.i),TEXT(JSON.stringify({f:e.f,n:e.n,...(e.c?{c:1}:{}),...(e.ph?{ph:e.ph}:{}),...(e.o?{o:e.o}:{}),t:e.t})),...e.n.map(v => r3(v*mul(e)))]},
+      row:e => [e.d,MEAL[e.m],TEXT(e.nm),TEXT(e.pt),e.q,SIZES[e.s],TEXT(e.i),TEXT(JSON.stringify({f:e.f,n:e.n,...(e.c?{c:1}:{}),...(e.ph?{ph:e.ph}:{}),...(e.o?{o:e.o}:{}),...(e.x?{x:e.x}:{}),t:e.t})),...e.n.map(v => r3(v*mul(e)))]},
     foods:{tab:'Food catalogue',gid:3,end:'Y',id:'X',
       row:f => [TEXT(f.name),TEXT(f.portion),TEXT(f.group),f.own||f.diet==null?'':SUITS[f.diet],...f.n.map(r3),f.own?'You':'Bhook average',TEXT(f.id),TEXT(JSON.stringify({...(f.own?{c:f.counted?1:0,...(f.ph?{ph:f.ph}:{}),...(f.about?{about:f.about}:{}),...(f.recipe?{r:f.recipe}:{})}:{}),...(f.usual?{o:f.usual}:{})}))]},
     combos:{tab:'Saved meals',gid:4,end:'D',id:'C',row:c => [TEXT(c.name),TEXT(c.items.map(e => e.nm).join(', ')),TEXT(c.id),TEXT(JSON.stringify(c.items))]},
+    supps:{tab:'Supplements',gid:7,end:'F',id:'E',ready:null,row:s => [TEXT(s.name),TEXT(s.serving),s.per,TEXT(s.what),TEXT(s.id),TEXT(JSON.stringify({n:s.n,x:s.x,t:s.t,...(s.guess?{guess:1}:{}),...(s.note?{note:s.note}:{})}))]},
     weights:{tab:'Weight',gid:5,end:'B',id:'A',row:w => [w.d,w.kg]}
   };
 
@@ -62,7 +63,7 @@ const Store = (() => {
   let io = null, ptr = null, hooks = {}, out = null, timer = 0, tries = 0, flushing = false, loading = false;
   const tell = p => { Object.assign(st,p); st.pending = out ? Object.values(out).reduce((n,t) => n + Object.keys(t).length,0) : 0; hooks.status?.(st); };
   const ls = {get:k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },set:(k,v) => { try { localStorage.setItem(k,JSON.stringify(v)); return true; } catch { return false; } },del:k => { try { localStorage.removeItem(k); } catch {} }};
-  const emptyOut = () => ({log:{},foods:{},combos:{},weights:{},meta:{}}), keepOut = () => ls.set('bhook-out-'+(st.id||'new'),out);
+  const emptyOut = () => ({log:{},foods:{},combos:{},supps:{},weights:{},meta:{}}), keepOut = () => ls.set('bhook-out-'+(st.id||'new'),out);
   out = {...emptyOut(),...(ls.get('bhook-out-new')||{})};
 
   function explain(e) {
@@ -134,27 +135,37 @@ const Store = (() => {
     return rows;
   }
   async function readFoods(id) { const n = (await io.get(id,"'Food catalogue'!A2:A")).length, jobs = []; for (let a=2;a<n+2;a+=300) jobs.push(chunk(id,'Food catalogue','Y',a,Math.min(n+1,a+299))); return (await Promise.all(jobs)).flat(); }
+  /* Sheets made before supplements existed get the tab the first time it is needed. Nothing else is touched. */
+  async function readSupps(id) { try { const r = await io.get(id,'Supplements!A2:F'); return r; } catch (e) { if ((await io.tabs(id)).some(t => t.title === 'Supplements')) throw e; return []; } }
+  async function ensureSupps(id) {
+    if (T.supps.ready === id) return; const tabs = await io.tabs(id); let t = tabs.find(t => t.title === 'Supplements');
+    if (!t) { const gid = Math.max(6,...tabs.map(t => t.sheetId))+1, h = {backgroundColor:{red:.055,green:.353,blue:.227},textFormat:{bold:true,foregroundColor:{red:1,green:1,blue:1}}};
+      await io.batch(id,[{addSheet:{properties:{sheetId:gid,title:'Supplements',gridProperties:{rowCount:200,columnCount:6,frozenRowCount:1}}}},{repeatCell:{range:{sheetId:gid,startRowIndex:0,endRowIndex:1},cell:{userEnteredFormat:h},fields:'userEnteredFormat.backgroundColor,userEnteredFormat.textFormat'}}]);
+      await io.set(id,'Supplements!A1:F1',[['Supplement','One serving','Servings a day','What’s in one serving','Supplement id','App data']]); t = {sheetId:gid}; }
+    T.supps.gid = t.sheetId; T.supps.ready = id;
+  }
   async function load() {
     if (loading) return; loading = true; const id = st.id; tell({error:null,phase:st.cached?'ready':'loading',step:'Reading your food log'});
     try {
       const set = await io.get(id,'Settings!A1:B12').catch(e => { if (/parse range/i.test(e?.message)) return []; throw e; });
       if (set[1]?.[0] !== 'Sheet version' || !set[1][1]) { if (set.length && set[1]?.[0] && set[1][0] !== 'Sheet version') throw fail('notbhook'); await build(id); loading = false; return load(); }
-      const [log,foods,combos,weights] = await Promise.all([readLog(id),readFoods(id),io.get(id,"'Saved meals'!A2:D"),io.get(id,'Weight!A2:B')]);
-      if (id !== st.id) return; const d = {profile:{},log:{},foods:{},combos:{},weights:{}};
+      const [log,foods,combos,weights,supps] = await Promise.all([readLog(id),readFoods(id),io.get(id,"'Saved meals'!A2:D"),io.get(id,'Weight!A2:B'),readSupps(id)]);
+      if (id !== st.id) return; const d = {profile:{},log:{},foods:{},combos:{},supps:{},weights:{}};
       PROFILE.forEach(([k],i) => d.profile[k] = set[i+2]?.[1] ?? '');
       const builtin = Object.fromEntries(buildFoods().map(f => [f.id,f]));
       for (const r of foods) { if (!r[0]) continue; const own = r[22] !== 'Bhook average', x = json(r[24]), fid = r[23] || 'my-'+slug(r[0]), b = builtin[fid], su = SUITS.indexOf(r[3]);
         d.foods[fid] = {id:fid,name:r[0],portion:r[1]||'1 portion',group:own?'My foods':r[2],tags:b?.tags||'blsd',alias:b?.alias||'',counted:own?!!x.c:!!b?.counted,diet:su<0?(own?0:b?.diet??0):su,n:NUTRIENTS.map((_,i) => NUM(r[4+i])),...(own?{own:true,...(x.about?{about:String(x.about)}:{}),...(Array.isArray(x.r)?{recipe:x.r.filter(y => INGREDIENTS[y[0]]),raw:false}:{})}:{}),...(x.o?{usual:x.o}:{}),...(x.ph?{ph:x.ph}:{})}; }
       const names = Object.fromEntries(Object.values(d.foods).map(f => [f.name.toLowerCase(),f]));
-      for (const [row,r] of log) { if (!/^\d{4}-\d\d-\d\d$/.test(r[0]||'') || !r[2]) continue; const x = json(r[7]); let e = {i:r[6],d:r[0],m:back(MEAL,r[1])||'s',nm:r[2],pt:r[3]||'',q:NUM(r[4])||1,s:back(SIZES,r[5])||'M',f:x.f,n:x.n,t:x.t||0,...(x.c?{c:1}:{}),...(x.ph?{ph:x.ph}:{}),...(x.o?{o:x.o}:{})};
+      for (const [row,r] of log) { if (!/^\d{4}-\d\d-\d\d$/.test(r[0]||'') || !r[2]) continue; const x = json(r[7]); let e = {i:r[6],d:r[0],m:back(MEAL,r[1])||'s',nm:r[2],pt:r[3]||'',q:NUM(r[4])||1,s:back(SIZES,r[5])||'M',f:x.f,n:x.n,t:x.t||0,...(x.c?{c:1}:{}),...(x.ph?{ph:x.ph}:{}),...(x.o?{o:x.o}:{}),...(x.x?{x:x.x}:{})};
         if (!e.i || !Array.isArray(e.n)) { const f = names[e.nm.toLowerCase()]; if (!f) continue; e = {...e,i:e.i||'s'+row+Date.now().toString(36),f:f.id,n:f.n,pt:e.pt||f.portion,...(f.counted?{c:1}:{})}; await io.set(id,`'Food log'!A${row}:Z${row}`,[T.log.row(e)]); }  // a row typed straight into the sheet
         d.log[e.i] = e; }
       for (const r of combos) if (r[2]) { const it = json(r[3]); d.combos[r[2]] = {id:r[2],name:r[0],items:Array.isArray(it)?it:[]}; }
+      for (const r of supps) if (r[0] && r[4]) { const x = json(r[5]); if (Array.isArray(x.n)) d.supps[r[4]] = {id:r[4],name:r[0],serving:r[1]||'1 serving',per:Math.max(1,Math.round(NUM(r[2]))||1),what:r[3]||'',n:x.n.map(NUM),x:x.x||{},t:x.t||0,...(x.guess?{guess:true}:{}),...(x.note?{note:String(x.note)}:{})}; }
       for (const r of weights) if (r[0] && NUM(r[1])) d.weights[r[0]] = {d:r[0],kg:NUM(r[1])};
       ls.set('bhook-cache-'+id,d) || ls.del('bhook-cache-'+id); hooks.data(overlay(d)); tell({phase:'ready',cached:true,loadedAt:Date.now(),error:null}); loading = false; schedule(200);
     } catch (e) { crash(e); } finally { loading = false; }
   }
-  function overlay(d) { const o = structuredClone(d); for (const t of ['log','foods','combos','weights']) for (const k in out[t]) out[t][k] ? o[t][k] = out[t][k] : delete o[t][k]; if (out.meta.profile) o.profile = out.meta.profile; return o; }
+  function overlay(d) { const o = structuredClone(d); for (const t of ['log','foods','combos','supps','weights']) for (const k in (o[t] ??= {},out[t])) out[t][k] ? o[t][k] = out[t][k] : delete o[t][k]; if (out.meta.profile) o.profile = out.meta.profile; return o; }
 
   /* ---------- write ---------- */
   function put(table,id,value) { out[table][id] = value === undefined ? null : value === null ? null : structuredClone(value); keepOut(); tell({}); schedule(1200); }
@@ -163,7 +174,7 @@ const Store = (() => {
     clearTimeout(timer); if (flushing || !st.id || !st.pending) return; if (!st.loadedAt) return load(); flushing = true; tell({saving:true,saveError:null}); const id = st.id;
     try {
       for (const name in T) {
-        const ops = Object.entries(out[name]); if (!ops.length) continue; const t = T[name], wide = s => `'${t.tab}'!A${s}:${t.end}`;
+        const ops = Object.entries(out[name]); if (!ops.length) continue; if (name === 'supps') await ensureSupps(id); const t = T[name], wide = s => `'${t.tab}'!A${s}:${t.end}`;
         const col = c => io.get(id,`'${t.tab}'!${c}2:${c}`), [ids,first] = await Promise.all([col(t.id),t.id === 'A' ? [] : col('A')]);
         const at = {}; ids.forEach((r,i) => { if (r[0]) at[r[0]] = i+2; }); const done = [], add = [], del = [];
         for (const [k,v] of ops) { if (v && at[k]) { await io.set(id,wide(at[k])+at[k],[t.row(v)]); done.push([k,v]); } else if (v) add.push([k,v]); else { if (at[k]) del.push(at[k]-1); else done.push([k,v]); } }

@@ -8,7 +8,7 @@
    Changes show at once, wait in an outbox kept in this browser, and are written by row id, so a retry never duplicates. */
 const Store = (() => {
   const TEXT = s => "'" + String(s ?? ''), NUM = s => { const n = parseFloat(String(s ?? '').replace(/,/g,'')); return isFinite(n) ? n : 0; };
-  const MEAL = {b:'Breakfast',l:'Lunch',s:'Snacks',d:'Dinner',x:'Supplements'}, SIZES = {S:'Small',M:'Normal',L:'Large'}, SUITS = ['Vegan','Vegetarian','Has egg','Meat or fish'];
+  const MEAL = {f:'Food',b:'Breakfast',l:'Lunch',s:'Snacks',d:'Dinner',x:'Supplements'}, SIZES = {S:'Small',M:'Normal',L:'Large'}, SUITS = ['Vegan','Vegetarian','Has egg','Meat or fish'];
   const back = (o,v) => Object.keys(o).find(k => o[k].toLowerCase() === String(v ?? '').trim().toLowerCase());
   const json = s => { try { return JSON.parse(s) || {}; } catch { return {}; } }, r3 = v => +(+v).toPrecision(3), mul = e => e.q * ({S:.7,L:1.4}[e.s] || 1);
   const PROFILE = [['country','Country','Sets nutrient targets, units and which foods come first'],['sex','Sex','m or f, for your calorie target'],['age','Age','Years'],['height','Height','cm'],['weight','Starting weight','kg. Newer weights are on the Weight tab'],['activity','Activity','1.25 mostly sitting to 1.7 very active'],['goal','Goal','lose, gentle, keep or gain'],['diet','What you eat','0 vegan, 1 vegetarian, 2 eggs, 3 everything'],['oil','Home cooking','0.6 light on oil, 1 normal, 1.5 heavy'],['target','Own calorie target','Empty means automatic']];
@@ -156,7 +156,7 @@ const Store = (() => {
       for (const r of foods) { if (!r[0]) continue; const own = r[22] !== 'Bhook average', x = json(r[24]), fid = r[23] || 'my-'+slug(r[0]), b = builtin[fid], su = SUITS.indexOf(r[3]);
         d.foods[fid] = {id:fid,name:r[0],portion:r[1]||'1 portion',group:own?'My foods':r[2],tags:b?.tags||'blsd',alias:b?.alias||'',counted:own?!!x.c:!!b?.counted,diet:su<0?(own?0:b?.diet??0):su,n:NUTRIENTS.map((_,i) => NUM(r[4+i])),...(own?{own:true,...(x.about?{about:String(x.about)}:{}),...(Array.isArray(x.r)?{recipe:x.r.filter(y => INGREDIENTS[y[0]]),raw:false}:{})}:{}),...(x.o?{usual:x.o}:{}),...(x.ph?{ph:x.ph}:{})}; }
       const names = Object.fromEntries(Object.values(d.foods).map(f => [f.name.toLowerCase(),f]));
-      for (const [row,r] of log) { if (!/^\d{4}-\d\d-\d\d$/.test(r[0]||'') || !r[2]) continue; const x = json(r[7]); let e = {i:r[6],d:r[0],m:back(MEAL,r[1])||'s',nm:r[2],pt:r[3]||'',q:NUM(r[4])||1,s:back(SIZES,r[5])||'M',f:x.f,n:x.n,t:x.t||0,...(x.c?{c:1}:{}),...(x.ph?{ph:x.ph}:{}),...(x.o?{o:x.o}:{}),...(x.x?{x:x.x}:{})};
+      for (const [row,r] of log) { if (!/^\d{4}-\d\d-\d\d$/.test(r[0]||'') || !r[2]) continue; const x = json(r[7]); let e = {i:r[6],d:r[0],m:back(MEAL,r[1])||'f',nm:r[2],pt:r[3]||'',q:NUM(r[4])||1,s:back(SIZES,r[5])||'M',f:x.f,n:x.n,t:x.t||0,...(x.c?{c:1}:{}),...(x.ph?{ph:x.ph}:{}),...(x.o?{o:x.o}:{}),...(x.x?{x:x.x}:{})};
         if (!e.i || !Array.isArray(e.n)) { const f = names[e.nm.toLowerCase()]; if (!f) continue; e = {...e,i:e.i||'s'+row+Date.now().toString(36),f:f.id,n:f.n,pt:e.pt||f.portion,...(f.counted?{c:1}:{})}; await io.set(id,`'Food log'!A${row}:Z${row}`,[T.log.row(e)]); }  // a row typed straight into the sheet
         d.log[e.i] = e; }
       for (const r of combos) if (r[2]) { const it = json(r[3]); d.combos[r[2]] = {id:r[2],name:r[0],items:Array.isArray(it)?it:[]}; }

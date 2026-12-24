@@ -33,7 +33,7 @@ const values = [
   {range:'Daily!A1:U1',values:[['Date',...head,'Day','Full day']]},
   {range:'Daily!A2:A2',values:[[`=IFERROR(QUERY('Food log'!A2:Z,"select A,${sums.join(',')} where A is not null group by A order by A label ${sums.map(s => s+" ''").join(',')}",0),"")`]]},
   {range:'Daily!T2:U2',values:[['=ARRAYFORMULA(IF(A2:A="","",TEXT(A2:A,"ddd")))','=ARRAYFORMULA(IF(A2:A="","",IF(B2:B>=Settings!B13*Summary!E6,"Yes","No")))']]},
-  {range:"'Food log'!A1:Z1",values:[['Date','Meal','Food','Portion','Quantity','Size','Entry id','App data',...head]]},
+  {range:"'Food log'!A1:Z1",values:[['Date','Type','Food','Portion','Quantity','Size','Entry id','App data',...head]]},
   {range:"'Food catalogue'!A1:Y1",values:[['Food','One portion','Group','Suits',...head,'Source','Food id','App data']]},
   {range:'Supplements!A1:F1',values:[['Supplement','One serving','Servings a day','What’s in one serving','Supplement id','App data']]},
   {range:"'Saved meals'!A1:D1",values:[['Meal','Foods','Meal id','App data']]},

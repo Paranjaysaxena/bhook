@@ -30,7 +30,7 @@ It runs in two places from the same files, with no build step:
 
 ## Supplements
 
-Each one is set up once from its label, then ticked off daily. A ticked supplement is a food log row with the meal "Supplements", so its nutrients count in the totals. Omega 3 and creatine are kept in the app data, not as nutrient columns. Bhook tracks what you take and flags US adult upper limits. It doesn't suggest doses.
+Each one is set up once from its label, then ticked off daily. A ticked supplement is a food log row with the type "Supplements", so its nutrients count in the totals. Omega 3 and creatine are kept in the app data, not as nutrient columns. Bhook tracks what you take and flags US adult upper limits. It doesn't suggest doses.
 
 ## Add a food to the catalogue
 
@@ -48,12 +48,12 @@ You can also add foods in the sheet itself, on the Food catalogue tab.
 | --- | --- |
 | Summary | 7 and 30-day averages against your targets, with charts |
 | Daily | Totals per day, worked out from the food log |
-| Food log | One row per food eaten |
+| Food log | One row per food eaten. Type is Food or Supplements; older rows may still name a meal |
 | Food catalogue | Every food with 18 nutrients, including your own |
 | Supplements | What you take, how often, and what one serving holds. Older sheets get this tab when you add your first one |
 | Saved meals, Weight, Settings | The rest of your data |
 
-You can add a food log row by hand with just a date, meal, food and quantity. Bhook fills in the rest if the food is in the catalogue. Leave the grey id and app data columns alone.
+You can add a food log row by hand with just a date, food and quantity. Bhook fills in the rest if the food is in the catalogue. Leave the grey id and app data columns alone.
 
 ## Put it on a public website
 
